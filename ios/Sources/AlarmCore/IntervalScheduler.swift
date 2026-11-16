@@ -3,7 +3,7 @@ import Foundation
 public enum IntervalScheduler {
     public static let clockMinutes = [5, 15, 30, 60]
     public static let timerSeconds = [30, 60, 300]
-    public static let alarmSeconds = [15, 30, 60]
+    public static let alarmSeconds = [30, 60, 120]
 
     /// Calendar matching keeps boundaries aligned to local time, including DST transitions.
     public static func nextClock(after date: Date, minutes: Int, calendar: Calendar = .current) -> Date? {

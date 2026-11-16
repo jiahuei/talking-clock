@@ -19,7 +19,7 @@ A calm, accessible talking clock for iPhone and iPad on iOS 26+, with three tool
 - Deleting an alarm always asks for confirmation first, from every place it can be deleted (swipe, context menu, editor). The prompt names the alarm, and the destructive button says "Delete alarm".
 - Cancelling a snooze removes only the temporary snoozed copy; the alarm it came from keeps its settings, schedule and enabled state. Present it as "Cancel snooze", not as deleting an alarm, and ask for confirmation, because a mistaken tap means the alarm won't sound again.
 - Choose a local time, one-time or weekly recurrence, and whether the alarm speaks.
-- While an alarm rings, play the alarm tune and speak the alarm time at a chosen interval (every 15 seconds, 30 seconds or 1 minute) until Stop or Snooze.
+- While an alarm rings, play the alarm tune and speak the alarm time at a chosen interval (every 30 seconds, 1 minute or 2 minutes) until Stop or Snooze.
 - Show the next alarm, an empty state, and a useful permission/error state.
 - Prepare spoken audio before enabling an alarm; play the same sound in a preview.
 - Persist alarms across launches. Reconcile externally dismissed one-time alarms.
