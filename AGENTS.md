@@ -212,6 +212,15 @@ Do not format unrelated files merely to make a repository-wide check pass. Do no
 - Use meaningful variable and function names.
 - **Pin dependency versions**: Use exact versions (e.g. `.exact("2.0.0")`) for dependencies in `ios/Package.swift`. Never use open-ended version ranges.
 
+### Writing and Communication
+
+- Write clear, natural technical prose across all written output, including replies to the user, documentation, code comments, commit messages, PR titles and descriptions, and review comments.
+- Borrow the clarity goals of Simplified Technical English—familiar words, consistent terminology, active voice, and explicit conditions and consequences—without forcing every clause into a separate short sentence.
+- Connect closely related causes, contrasts, and parallel options with natural transitions (`because`, `while`, `whereas`, `so`) and vary sentence length so paragraphs read smoothly rather than staccato. Keep sentences focused, not fragmented.
+- Use code identifiers when they are more precise than a general description. Include the information needed to understand the reasoning, and cut filler without sacrificing technical accuracy.
+- Make every technical statement self-contained and concrete. Name the exact file, symbol, condition, or error instead of using vague referents like "this behavior", "certain cases", or "appropriately".
+- Before replying, check each claim as if the reader were about to quote it and ask `Explain "..."`. If a sentence would need qualification or rewording to be accurate on its own, tighten it before sending.
+
 ### Code Comments
 
 - Prefer clear code, meaningful names, and straightforward structure over comments that merely describe what the code does.
