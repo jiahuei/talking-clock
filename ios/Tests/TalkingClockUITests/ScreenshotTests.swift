@@ -64,7 +64,8 @@ import XCTest
         app.tabBars.buttons["Alarm"].tap()
         capture("snoozed", showing: app.buttons["Cancel"])
         app.buttons["Cancel"].tap()
-        capture("snooze-cancel", showing: app.buttons["Keep snooze"])
+        // A popover can omit the cancel-role button because tapping outside dismisses it.
+        capture("snooze-cancel", showing: app.buttons["Cancel snooze"])
     }
 
     /// Checks the custom picker and the controls available in each active countdown state.
@@ -76,8 +77,9 @@ import XCTest
         capture("timer-custom", showing: app.navigationBars["Set timer"])
         app.buttons["Set timer"].tap()
         app.buttons["Start"].tap()
-        capture("timer-running", showing: app.buttons["Pause"])
+        capture("timer-running", showing: app.staticTexts["Running"])
         app.buttons["Pause"].tap()
-        capture("timer-paused", showing: app.buttons["Resume"])
+        capture("timer-paused", showing: app.staticTexts["Paused"])
+        XCTAssertTrue(app.buttons["Resume"].exists)
     }
 }

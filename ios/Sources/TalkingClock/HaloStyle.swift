@@ -59,17 +59,20 @@ struct SkyScreen<Content: View>: View {
                         .position(x: geometry.size.width * centers[index].x, y: geometry.size.height * centers[index].y)
                     }
                 }
-                .scaleEffect(reduceMotion ? 1.15 : (drifting ? 1.20 : 1.15))
-                .offset(
-                    x: !reduceMotion && drifting ? -geometry.size.width * 0.04 : 0,
-                    y: !reduceMotion && drifting ? geometry.size.height * 0.03 : 0)
+                // Keep the repeating animation off the palette and the ticking foreground text.
+                .animation(reduceMotion ? nil : .easeInOut(duration: 34).repeatForever()) { sky in
+                    sky.scaleEffect(reduceMotion ? 1.15 : (drifting ? 1.20 : 1.15))
+                        .offset(
+                            x: !reduceMotion && drifting ? -geometry.size.width * 0.04 : 0,
+                            y: !reduceMotion && drifting ? geometry.size.height * 0.03 : 0)
+                }
             }.ignoresSafeArea().accessibilityHidden(true)
             content().foregroundStyle(tokens.text.color).tint(tokens.accentText.color).environment(\.halo, tokens)
         }
         .task {
             sky = target()
             tokens = sky.tokens(dark: scheme == .dark)
-            withAnimation(.easeInOut(duration: 34).repeatForever(autoreverses: true)) { drifting = true }
+            drifting = true
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
                 sky = sky.eased(toward: target(), elapsed: 1)
@@ -113,7 +116,10 @@ struct HaloRing<Content: View>: View {
                         colors: [palette.accent.color.opacity(0.30), .clear], center: .center, startRadius: 0,
                         endRadius: diameter * 0.65)
                 )
-                .scaleEffect(reduceMotion ? 1 : (breathing ? 1.22 : 0.96))
+                .animation(reduceMotion ? nil : .easeInOut(duration: 1.6).repeatForever()) { glow in
+                    glow.scaleEffect(reduceMotion ? 1 : (breathing ? 1.22 : 0.96))
+                }
+                .onAppear { breathing = true }
             }
             Circle().stroke(palette.text.color.opacity(0.12), lineWidth: 2)
             Circle().trim(from: 0, to: min(1, max(0, progress)))
@@ -122,9 +128,6 @@ struct HaloRing<Content: View>: View {
                 .animation(reduceMotion ? nil : .linear(duration: 0.3), value: progress)
             content().padding(24)
         }.frame(width: diameter, height: diameter)
-            .onAppear {
-                withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { breathing = true }
-            }
     }
 }
 
