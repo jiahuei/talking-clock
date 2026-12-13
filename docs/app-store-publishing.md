@@ -33,7 +33,7 @@ Apple documentation was checked on **2026-10-21**. Recheck the linked requiremen
 | App icon | No asset catalog or AppIcon setting yet | Create and configure a final icon before archiving |
 | Privacy | Local-only design and bundled privacy manifest | Audit the final binary, publish a policy, and add an in-app policy link |
 | About sheet | Support link and local policy text exist; public policy URL is pending | Publish and wire the policy URL before review |
-| CI | Formatting, domain tests, unsigned simulator build, launch check | Supply device evidence, signing, upload, and submission yourself |
+| CI | Formatting, domain tests, unsigned simulator build, launch check and UI screenshots | Supply device evidence, signing, upload, and submission yourself |
 
 The recorded voice announces the **scheduled** time in English. It does not update continuously while ringing. Snooze requires opening the app from the system alert. Use these limits consistently in screenshots, descriptions, and reviewer notes.
 
@@ -108,7 +108,7 @@ xcodebuild -project ios/TalkingClock.xcodeproj -scheme TalkingClock -configurati
 git diff --check
 ```
 
-`swift test --package-path ios` runs the portable `AlarmCore` suite. The Xcode app scheme does not currently contain a test target, so Product > Test is not a substitute for the package command. The simulator build is deliberately unsigned; do not copy `CODE_SIGNING_ALLOWED=NO` into your device or archive configuration.
+`swift test --package-path ios` runs the portable `AlarmCore` suite. On an iPhone simulator, **Product > Test** in the shared scheme runs the separate [screenshot tests](../QUICKSTART.md#automated-checks). Use `CODE_SIGNING_ALLOWED=NO` only for the unsigned simulator build above.
 
 For an interactive smoke test, select an iPhone simulator in Xcode and press **Run** (`Command-R`). Add, edit, disable, and delete synthetic alarms; try voice preview, the clock tab, and the About sheet from the Clock screen's i button. Repeat on an iPad simulator and with large text and dark appearance.
 

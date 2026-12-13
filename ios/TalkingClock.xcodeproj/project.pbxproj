@@ -17,11 +17,11 @@
    productRefGroup = A00000000000000000000004;
    projectDirPath = "";
    projectRoot = "";
-   targets = (A00000000000000000000005, B00000000000000000000005);
+   targets = (A00000000000000000000005, B00000000000000000000005, C00000000000000000000005);
   };
-  A00000000000000000000002 = { isa = PBXGroup; children = (A00000000000000000000003, B00000000000000000000003, A00000000000000000000004); sourceTree = "<group>"; };
+  A00000000000000000000002 = { isa = PBXGroup; children = (A00000000000000000000003, B00000000000000000000003, C00000000000000000000003, A00000000000000000000004); sourceTree = "<group>"; };
   A00000000000000000000003 = { isa = PBXFileSystemSynchronizedRootGroup; path = Sources/TalkingClock; sourceTree = "<group>"; };
-  A00000000000000000000004 = { isa = PBXGroup; children = (A00000000000000000000006, B00000000000000000000006); name = Products; sourceTree = "<group>"; };
+  A00000000000000000000004 = { isa = PBXGroup; children = (A00000000000000000000006, B00000000000000000000006, C00000000000000000000006); name = Products; sourceTree = "<group>"; };
   A00000000000000000000005 = {
    isa = PBXNativeTarget;
    buildConfigurationList = A00000000000000000000011;
@@ -74,6 +74,28 @@
   B00000000000000000000033 = { isa = PBXBuildFile; fileRef = B00000000000000000000006; settings = { ATTRIBUTES = (RemoveHeadersOnCopy); }; };
   B00000000000000000000014 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = "Configuration/TimerWidget-Info.plist"; PRODUCT_BUNDLE_IDENTIFIER = com.jiahuei.talkingclock.timer; PRODUCT_NAME = "$(TARGET_NAME)"; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 2.0; TARGETED_DEVICE_FAMILY = "1,2"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SKIP_INSTALL = YES; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"; }; };
   B00000000000000000000015 = { isa = XCBuildConfiguration; name = Release; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = "Configuration/TimerWidget-Info.plist"; PRODUCT_BUNDLE_IDENTIFIER = com.jiahuei.talkingclock.timer; PRODUCT_NAME = "$(TARGET_NAME)"; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 2.0; TARGETED_DEVICE_FAMILY = "1,2"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SKIP_INSTALL = YES; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"; }; };
+  C00000000000000000000003 = { isa = PBXFileSystemSynchronizedRootGroup; path = Tests/TalkingClockUITests; sourceTree = "<group>"; };
+  C00000000000000000000005 = {
+   isa = PBXNativeTarget;
+   buildConfigurationList = C00000000000000000000011;
+   buildPhases = (C00000000000000000000007, C00000000000000000000008, C00000000000000000000009);
+   buildRules = ();
+   dependencies = (C00000000000000000000031);
+   fileSystemSynchronizedGroups = (C00000000000000000000003);
+   name = TalkingClockUITests;
+   productName = TalkingClockUITests;
+   productReference = C00000000000000000000006;
+   productType = "com.apple.product-type.bundle.ui-testing";
+  };
+  C00000000000000000000006 = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TalkingClockUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+  C00000000000000000000007 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  C00000000000000000000008 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  C00000000000000000000009 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  C00000000000000000000011 = { isa = XCConfigurationList; buildConfigurations = (C00000000000000000000014, C00000000000000000000015); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  C00000000000000000000014 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.jiahuei.talkingclock.uitests; PRODUCT_NAME = "$(TARGET_NAME)"; SUPPORTED_PLATFORMS = iphonesimulator; TARGETED_DEVICE_FAMILY = "1,2"; TEST_TARGET_NAME = TalkingClock; }; };
+  C00000000000000000000015 = { isa = XCBuildConfiguration; name = Release; buildSettings = { GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.jiahuei.talkingclock.uitests; PRODUCT_NAME = "$(TARGET_NAME)"; SUPPORTED_PLATFORMS = iphonesimulator; TARGETED_DEVICE_FAMILY = "1,2"; TEST_TARGET_NAME = TalkingClock; }; };
+  C00000000000000000000031 = { isa = PBXTargetDependency; target = A00000000000000000000005; targetProxy = C00000000000000000000032; };
+  C00000000000000000000032 = { isa = PBXContainerItemProxy; containerPortal = A00000000000000000000001; proxyType = 1; remoteGlobalIDString = A00000000000000000000005; remoteInfo = TalkingClock; };
  };
  rootObject = A00000000000000000000001;
 }

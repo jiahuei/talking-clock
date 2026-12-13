@@ -14,6 +14,14 @@ struct TalkingClockApp: App {
         let audio = AlarmAudio()
         self.audio = audio
         _session = State(initialValue: AnnouncementSession(audio: audio))
+        #if DEBUG && targetEnvironment(simulator)
+            if let scenario = ProcessInfo.processInfo.environment["SCREENSHOT_SCENARIO"] {
+                let fixtures = ScreenshotFixtures(ringing: scenario == "ringing")
+                _store = State(initialValue: AlarmStore(scheduler: fixtures, repository: fixtures))
+                _timer = State(initialValue: TimerStore(scheduler: fixtures, defaults: fixtures.defaults))
+                return
+            }
+        #endif
         _timer = State(initialValue: TimerStore(scheduler: SystemTimerScheduler(audio: audio)))
         let directory = URL.applicationSupportDirectory.appendingPathComponent("TalkingClock", isDirectory: true)
         _store = State(

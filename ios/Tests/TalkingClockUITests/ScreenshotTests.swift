@@ -1,0 +1,80 @@
+import XCTest
+
+@MainActor final class ScreenshotTests: XCTestCase {
+    private func launch(scenario: String = "empty") -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["SCREENSHOT_SCENARIO"] = scenario
+        app.launch()
+        return app
+    }
+
+    private func capture(_ name: String, showing element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "Missing screen: \(name)")
+        let attachment = XCTAttachment(
+            data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+        attachment.name = "screen-\(name)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// Checks the Clock picker and follows the About sheet to the in-app privacy policy.
+    func testClockScreens() {
+        let app = launch()
+        capture("clock", showing: app.staticTexts["Speaking is off"])
+        let intervals = app.segmentedControls.firstMatch.buttons
+        XCTAssertFalse(intervals["1 hour"].exists)
+        intervals["1 min"].tap()
+        capture("clock-minute", showing: app.staticTexts["in 1 min"])
+        intervals["Off"].tap()
+        app.buttons["About"].tap()
+        capture("about", showing: app.navigationBars["About"])
+        app.buttons["Privacy Policy"].tap()
+        capture("privacy", showing: app.navigationBars["Privacy Policy"])
+    }
+
+    /// Covers the empty list, both ends of the alarm editor, and the saved alarm's delete confirmation.
+    func testAlarmScreens() {
+        let app = launch()
+        app.tabBars.buttons["Alarm"].tap()
+        capture("alarms-empty", showing: app.buttons["Create an alarm"])
+        app.buttons["Add alarm"].tap()
+        capture("alarm-new", showing: app.navigationBars["New alarm"])
+        app.buttons["Save"].tap()
+        capture("alarms", showing: app.buttons["Delete alarm"])
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Edit '")).firstMatch.tap()
+        capture("alarm-edit", showing: app.navigationBars["Edit alarm"])
+        app.swipeUp()
+        capture("alarm-sound", showing: app.buttons["Stop preview"])
+        app.buttons["Cancel"].tap()
+        app.buttons["Delete alarm"].tap()
+        let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Delete '")).firstMatch
+        capture("alarm-delete", showing: title)
+    }
+
+    /// Checks the full-screen ringing controls and the separate confirmation for a pending snooze.
+    func testSnoozeScreens() {
+        let app = launch(scenario: "ringing")
+        let snooze = app.buttons["Snooze 9 min"]
+        capture("ringing", showing: snooze)
+        snooze.tap()
+        app.tabBars.buttons["Alarm"].tap()
+        capture("snoozed", showing: app.buttons["Cancel"])
+        app.buttons["Cancel"].tap()
+        capture("snooze-cancel", showing: app.buttons["Keep snooze"])
+    }
+
+    /// Checks the custom picker and the controls available in each active countdown state.
+    func testTimerScreens() {
+        let app = launch()
+        app.tabBars.buttons["Timer"].tap()
+        capture("timer", showing: app.buttons["Custom"])
+        app.buttons["Custom"].tap()
+        capture("timer-custom", showing: app.navigationBars["Set timer"])
+        app.buttons["Set timer"].tap()
+        app.buttons["Start"].tap()
+        capture("timer-running", showing: app.buttons["Pause"])
+        app.buttons["Pause"].tap()
+        capture("timer-paused", showing: app.buttons["Resume"])
+    }
+}

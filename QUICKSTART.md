@@ -49,7 +49,9 @@ git diff --check
 
 Formatting CI runs on every branch push. Swift checks use the official `swift format` tool bundled with Swift 6+, pinned to Swift 6.2.4 in CI. The `ios/.swift-format` configuration keeps four-space indentation and a 120-column line length. To apply formatting, run `swift format format --in-place --recursive ios/Package.swift ios/Sources ios/Tests` with the same toolchain. The archived `v0/` is excluded.
 
-On pull requests, pushes to `main`, and tags matching `v*`, iOS CI runs package tests, an unsigned simulator build, and a launch smoke test on macOS with Xcode 26. It uploads a launch screenshot. These checks do not prove physical-device alarm delivery.
+On pull requests, pushes to `main`, and tags matching `v*`, [iOS CI](.github/workflows/ios.yml) runs package tests, an unsigned simulator build, and a launch smoke test on macOS with Xcode 26. Download `simulator-launch` for the normal launch and `simulator-screenshots` for named PNGs of Clock, About, Privacy Policy, alarms, both editor modes, ringing, snoozing, confirmations, Timer, and its custom picker. The workflow also exports captures completed before a UI test failure.
+
+To repeat the screen checks locally, select an iOS 26 iPhone simulator in the shared `TalkingClock` scheme and choose **Product > Test**. Open the test report to inspect the attachments. [ScreenshotTests](ios/Tests/TalkingClockUITests/ScreenshotTests.swift) uses synthetic alarms and a separate timer store in the Debug simulator build. These tests do not verify physical-device delivery.
 
 ## Storage and recovery
 
