@@ -11,7 +11,7 @@ A native SwiftUI talking clock for iPhone and iPad on **iOS 26+**, with **Clock*
 - Timer: presets or a custom 1-second to 23:59:59 duration, pause/resume/reset, foreground remaining-time speech, and an AlarmKit final alert with a countdown Live Activity.
 - Local persistence and recoverable alarm scheduling; no account, analytics, purchases, or runtime network dependency.
 
-**Work in progress:** locked-screen interval speech and selectable ringing cadence are gated on physical-device experiments. The native Mac requirements from #4 are tracked under #7. See [delivery status and remaining gates](docs/delivery-investigation.md); this branch does not establish release readiness.
+In a Debug build, choose an interval on Clock and tap **Test background speech** to [try a short test on an iPhone](QUICKSTART.md#test-background-speech-on-an-iphone). Release builds still require the foreground for interval speech. Locked-screen delivery and selectable ringing cadence need physical-device verification. See [delivery status and remaining gates](docs/delivery-investigation.md) for details and the native Mac work tracked under #7.
 
 Open `ios/TalkingClock.xcodeproj` in **Xcode 26+**, select the shared `TalkingClock` scheme, and run. See [QUICKSTART.md](QUICKSTART.md) for signing, tests, and device checks.
 

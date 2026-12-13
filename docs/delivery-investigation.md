@@ -25,11 +25,13 @@ The Linux environment can execute AlarmCore tests and inspect the reference in C
 
 ## Running the isolated device spike
 
-In Xcode, use the Debug configuration and add `-BackgroundSpeechSpike` to the scheme's launch arguments. The separate Debug plist declares audio background mode; the Release plist does not. The regular app does not start the experiment. Tap **Start 70-minute experiment** explicitly. It prepares fourteen five-minute boundary phrases, schedules them on an AVAudioEngine speech node, and runs a separate continuous silent buffer between them. It uses mixed playback between announcements and toggles ducking for each phrase. These exact mechanics are experimental, including whether changing session options preserves the running engine and restores podcasts correctly.
+For a [short check from Clock](../QUICKSTART.md#test-background-speech-on-an-iphone), choose a nonzero interval in Debug, then open **Test background speech**. **Start test** hands playback to the experiment and switches the regular Clock to Off. The experiment prepares up to three future announcements at the selected interval. It skips boundaries that pass during preparation or are less than two seconds away.
 
-A Live Activity shows the next announcement and a Stop control. Stop opens the host app and signals the isolated controller; also test it while the device is locked. The programme stops after its last clip. There is no automatic replenishment, relaunch restart, notification fallback, or production background feature dependent on this spike. Interruption and route-change behavior must be measured and designed after the experiment; this harness does not claim recovery guarantees.
+For the full check, add `-BackgroundSpeechSpike` to the Debug scheme's launch arguments in Xcode. Launch without the debugger and tap **Start test**. This queues fourteen five-minute boundaries, covering up to 70 minutes. Lock the device for at least an hour. Remove the launch argument to return to the regular app.
 
-Record results in the PR before integrating a full session. Remove the launch argument to return to the regular app. A successful build of this harness is not a passing spike.
+Both paths use the Debug audio background mode and queue the spoken clips at their scheduled offsets on an [AVAudioPlayerNode](https://developer.apple.com/documentation/avfaudio/avaudioplayernode). There is no looping silent track. Test whether playback survives the gaps, ducking briefly lowers other audio, and music or podcasts return after each phrase. Check both the next time and **Stop announcements** in the Live Activity while locked. Stop opens the app, cancels playback and ends the activity. Playback also ends after the last clip. There is no automatic restart or notification fallback.
+
+Record results in the PR before integrating a production session. The Release configuration excludes this test and its audio background mode.
 
 ## Outstanding acceptance gates
 

@@ -33,7 +33,7 @@ struct TalkingClockApp: App {
     @ViewBuilder private var rootView: some View {
         #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-BackgroundSpeechSpike") {
-                BackgroundSpeechSpikeView(audio: audio)
+                BackgroundSpeechSpikeView(session: session, minutes: 5, count: 14)
             } else {
                 productionView
             }
@@ -61,7 +61,8 @@ struct TalkingClockApp: App {
                 if phase == .active {
                     store.refresh()
                     timer.refresh()
-                } else {
+                } else if audio.isSpeaking {
+                    // Stopping an idle player would also deactivate the Debug test's shared audio session.
                     audio.stop()
                 }
                 session.updateClock(active: phase == .active)

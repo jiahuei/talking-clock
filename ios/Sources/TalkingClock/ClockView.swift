@@ -5,6 +5,9 @@ struct ClockView: View {
     let audio: AlarmAudio
     @Bindable var session: AnnouncementSession
     @State private var showingAbout = false
+    #if DEBUG
+        @State private var showingSpeechTest = false
+    #endif
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -61,6 +64,11 @@ struct ClockView: View {
                                 }
                                 Text("Keep the app open for interval speech.")
                                     .font(.footnote)
+                                #if DEBUG
+                                    if session.clockMinutes > 0 {
+                                        Button("Test background speech") { showingSpeechTest = true }
+                                    }
+                                #endif
                             }
                         }
                     }.padding(20).frame(maxWidth: 540).frame(maxWidth: .infinity)
@@ -68,6 +76,11 @@ struct ClockView: View {
             }
         }
         .sheet(isPresented: $showingAbout) { AboutView() }
+        #if DEBUG
+            .sheet(isPresented: $showingSpeechTest) {
+                BackgroundSpeechSpikeView(session: session, minutes: session.clockMinutes, count: 3)
+            }
+        #endif
         .onChange(of: session.clockMinutes) { _, _ in session.updateClock(active: phase == .active) }
     }
 

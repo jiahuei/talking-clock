@@ -14,6 +14,16 @@ import Observation
 
     init(audio: AlarmAudio) { self.audio = audio }
 
+    #if DEBUG
+        func startBackgroundTest(minutes: Int, count: Int) {
+            // The experiment owns playback until Stop. Returning to the app must not start a second clock.
+            clockMinutes = 0
+            updateClock(active: false)
+            audio.stop()
+            BackgroundSpeechSpike.shared.start(audio: audio, minutes: minutes, count: count)
+        }
+    #endif
+
     func updateClock(active: Bool) {
         clockTask?.cancel()
         nextClock = nil

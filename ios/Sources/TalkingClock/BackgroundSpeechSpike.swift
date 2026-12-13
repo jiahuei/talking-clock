@@ -8,11 +8,10 @@
     /// Deliberately isolated from production sessions: the issue requires hardware evidence before adoption.
     @MainActor @Observable final class BackgroundSpeechSpike {
         static let shared = BackgroundSpeechSpike()
-        private(set) var running = false
-        private(set) var preparing = false
-        private(set) var message = "Not tested on a physical device."
+        private(set) var nextAnnouncement: Date?
+        private(set) var message: String?
+        var active: Bool { worker != nil }
         private let engine = AVAudioEngine()
-        private let silence = AVAudioPlayerNode()
         private let speech = AVAudioPlayerNode()
         private var activity: Activity<AnnouncementActivity>?
         private var worker: Task<Void, Never>?
@@ -24,19 +23,22 @@
             ) { _ in Task { @MainActor in BackgroundSpeechSpike.shared.stop() } }
         }
 
-        func start(audio: AlarmAudio) {
-            guard !preparing, !running else { return }
-            preparing = true
+        func start(audio: AlarmAudio, minutes: Int, count: Int) {
+            guard !active else { return }
+            message = "Preparing announcements…"
             worker = Task {
-                defer { preparing = false }
+                defer { finish() }
                 do {
                     let library = try FileManager.default.url(
                         for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
                     var events: [(Date, AVAudioFile)] = []
-                    var boundary = IntervalScheduler.nextClock(after: Date(), minutes: 5)!
-                    // Pre-render a bounded 70-minute experiment. Production replenishment is intentionally gated.
-                    for _ in 0..<14 {
+                    var previous = Date()
+                    for _ in 0..<count {
                         try Task.checkCancellation()
+                        guard let boundary = IntervalScheduler.nextClock(after: previous, minutes: minutes) else {
+                            message = "Select a Clock interval before starting the test."
+                            return
+                        }
                         let phrase = SpokenTime.clock(
                             hour: Calendar.current.component(.hour, from: boundary),
                             minute: Calendar.current.component(.minute, from: boundary))
@@ -44,48 +46,44 @@
                         let file = try AVAudioFile(
                             forReading: library.appendingPathComponent("Sounds").appendingPathComponent(name))
                         events.append((boundary, file))
-                        boundary = IntervalScheduler.nextClock(after: boundary, minutes: 5)!
+                        previous = boundary
                     }
                     try Task.checkCancellation()
                     events.removeAll { $0.0 <= Date().addingTimeInterval(2) }
-                    guard let first = events.first else { return }
-                    let format = first.1.processingFormat
-                    guard
-                        let quiet = AVAudioPCMBuffer(
-                            pcmFormat: format, frameCapacity: AVAudioFrameCount(format.sampleRate))
-                    else { throw CocoaError(.fileReadUnknown) }
-                    quiet.frameLength = quiet.frameCapacity
-                    for buffer in UnsafeMutableAudioBufferListPointer(quiet.mutableAudioBufferList) {
-                        if let bytes = buffer.mData { memset(bytes, 0, Int(buffer.mDataByteSize)) }
+                    guard let first = events.first else {
+                        message = "The test times passed during preparation. Start the test again."
+                        return
                     }
-                    engine.attach(silence)
+                    let format = first.1.processingFormat
                     engine.attach(speech)
-                    engine.connect(silence, to: engine.mainMixerNode, format: format)
                     engine.connect(speech, to: engine.mainMixerNode, format: format)
                     let session = AVAudioSession.sharedInstance()
                     try session.setCategory(.playback, mode: .voicePrompt, options: [.mixWithOthers])
                     try session.setActive(true)
-                    // Choose the non-awaiting overload: the entire programme is queued before playback starts.
-                    silence.scheduleBuffer(quiet, at: nil, options: .loops, completionHandler: nil)
-                    let starts = Date().addingTimeInterval(1)
-                    let hostStart = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 1)
+                    // Queue only the spoken clips. The device test measures whether iOS honors
+                    // the scheduled gaps after the app leaves the foreground.
                     for (date, file) in events {
                         guard file.processingFormat == format else { throw CocoaError(.fileReadCorruptFile) }
-                        let offset = AVAudioFramePosition(date.timeIntervalSince(starts) * format.sampleRate)
+                        let offset = AVAudioFramePosition(date.timeIntervalSince(first.0) * format.sampleRate)
                         speech.scheduleFile(
                             file, at: AVAudioTime(sampleTime: offset, atRate: format.sampleRate), completionHandler: nil
                         )
                     }
                     activity = try Activity.request(
-                        attributes: AnnouncementActivity(title: "Background speech experiment"),
+                        attributes: AnnouncementActivity(title: "Clock speech test"),
                         content: ActivityContent(
                             state: AnnouncementActivity.ContentState(nextAnnouncement: first.0), staleDate: nil),
                         pushType: nil)
                     try engine.start()
-                    silence.play(at: AVAudioTime(hostTime: hostStart))
+                    let delay = first.0.timeIntervalSinceNow
+                    guard delay > 0 else {
+                        message = "The first announcement time passed. Start the test again."
+                        return
+                    }
+                    let hostStart = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: delay)
                     speech.play(at: AVAudioTime(hostTime: hostStart))
-                    running = true
-                    message = "70-minute programme scheduled. Record timing and other-audio restoration on hardware."
+                    nextAnnouncement = first.0
+                    message = "Ready. Lock the iPhone and listen for the spoken times."
                     for (index, event) in events.enumerated() {
                         try await Task.sleep(for: .seconds(max(0, event.0.timeIntervalSinceNow)))
                         try Task.checkCancellation()
@@ -96,30 +94,34 @@
                             for: .seconds(Double(event.1.length) / event.1.processingFormat.sampleRate))
                         try session.setCategory(.playback, mode: .voicePrompt, options: [.mixWithOthers])
                         if index + 1 < events.count {
+                            nextAnnouncement = events[index + 1].0
                             await activity?.update(
                                 ActivityContent(
                                     state: AnnouncementActivity.ContentState(nextAnnouncement: events[index + 1].0),
                                     staleDate: nil))
                         }
                     }
-                    stop()
-                    message = "Programme ended. Device measurements still need review."
+                    message = "Test ended. Check the times you heard against the scheduled times."
+                } catch is CancellationError {
+                    message = "Test stopped."
                 } catch {
-                    stop()
-                    if !(error is CancellationError) { message = error.localizedDescription }
+                    message = error.localizedDescription
                 }
             }
         }
 
         func stop() {
             worker?.cancel()
+        }
+
+        private func finish() {
             worker = nil
-            silence.stop()
-            speech.stop()
-            engine.stop()
-            if engine.attachedNodes.contains(silence) { engine.detach(silence) }
-            if engine.attachedNodes.contains(speech) { engine.detach(speech) }
-            running = false
+            nextAnnouncement = nil
+            if engine.attachedNodes.contains(speech) {
+                speech.stop()
+                engine.stop()
+                engine.detach(speech)
+            }
             if let activity {
                 self.activity = nil
                 Task { await activity.end(nil, dismissalPolicy: .immediate) }
@@ -129,20 +131,44 @@
     }
 
     struct BackgroundSpeechSpikeView: View {
-        let audio: AlarmAudio
+        let session: AnnouncementSession
+        // Starting the test switches the foreground picker to Off. Retain the selected interval for retries.
+        @State var minutes: Int
+        let count: Int
         @State private var spike = BackgroundSpeechSpike.shared
+        @Environment(\.dismiss) private var dismiss
+        @Environment(\.isPresented) private var isPresented
+
         var body: some View {
-            Form {
-                Section("Background speech experiment") {
-                    Text(
-                        "Development spike only. Start explicitly, lock for at least an hour, and measure each five-minute boundary. Repeat with music, silent switch and Bluetooth. Silent gaps are part of the experiment; this is not an approved production background mode."
-                    )
-                    Text(spike.message)
-                    Button(spike.preparing ? "Preparing…" : "Start 70-minute experiment") { spike.start(audio: audio) }
-                        .disabled(spike.running || spike.preparing)
-                    Button("Stop experiment", role: .destructive) { spike.stop() }
+            NavigationStack {
+                Form {
+                    Section("Debug only") {
+                        LabeledContent("Interval", value: "\(minutes) min")
+                        LabeledContent("Announcements", value: "Up to \(count)")
+                        Text("Start the test with Live Activities enabled. The regular Clock will switch to Off.")
+                        Text("You can stop at any time here or from the Live Activity.")
+                    }
+                    Section {
+                        if let message = spike.message { Text(message) }
+                        if let next = spike.nextAnnouncement {
+                            LabeledContent("Next at", value: next.formatted(date: .omitted, time: .shortened))
+                        }
+                        if spike.active {
+                            Button("Stop test", role: .destructive) { spike.stop() }
+                        } else {
+                            Button("Start test") { session.startBackgroundTest(minutes: minutes, count: count) }
+                        }
+                    }
                 }
-            }
+                .navigationTitle("Background speech").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if isPresented {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { dismiss() }.disabled(spike.active)
+                        }
+                    }
+                }
+            }.interactiveDismissDisabled(spike.active)
         }
     }
 #endif
