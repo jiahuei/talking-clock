@@ -2,6 +2,29 @@
 
 For first-time Mac setup and the complete release process, see the [App Store publishing guide](docs/app-store-publishing.md).
 
+## Web app and GitHub Pages
+
+Run these commands from the repository root. The site has no build step or package installation. Tests use Node.js 24 and Git.
+
+```sh
+node --test tests/*.test.mjs
+python3 -m http.server 8000 --bind 127.0.0.1 --directory web
+```
+
+1. Open [Talking Clock locally](http://127.0.0.1:8000/). Use localhost or HTTPS for browser APIs. Tap the clock to test speech and select an interval to see the next announcement.
+2. Save a test alarm a minute ahead. Preview its sound and try snoozing, cancelling the snooze and deleting the alarm. After a reload, enable sound when prompted. Missed one-time alarms are retired when the page reopens.
+3. Try a custom timer of 35 seconds with announcements every 30 seconds. Check pause, resume, the remaining-time announcement and the final alert. Keep one tab active throughout. The browser cannot deliver a system alarm when the page closes.
+
+The site bundles the Latin variable fonts from [Newsreader](https://fontsource.org/fonts/newsreader) and [Geist](https://fontsource.org/fonts/geist) via Fontsource 5.3.1. Their SIL Open Font Licenses are in `web/fonts/`.
+
+### Publishing
+
+In **Settings → Pages**, select **GitHub Actions** as the source. In **Settings → Environments → github-pages**, allow deployments from `main` and trusted same-repository pull request refs. The workflow needs permission to deploy Pages and write PR comments. See [GitHub’s custom Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
+[The Pages workflow](.github/workflows/pages.yml) runs on pushes to `main`, PR open, reopen, update and close events, and manual dispatch. Each run publishes `web/` from the latest `main` at the site root and each open same-repository PR’s head at `pr-preview/<number>/`. Fork PRs and branches without the site are skipped. Only put public files in `web/` and use relative asset paths. Before the first web PR merges, the root shows a short placeholder.
+
+After a successful deployment the bot posts or updates one preview link per PR with its source commit. Closing a PR removes its directory on the next deployment and retires the link. To verify a deployment, open the Pages environment URL and the PR link, then compare the comment’s commit with the PR head. Use synthetic alarms for previews. All previews share the Pages origin even though the app uses separate storage keys for each path.
+
 ## Run on iPhone or simulator
 
 1. Install Xcode 26+ on a compatible Mac.
