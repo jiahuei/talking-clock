@@ -1,7 +1,7 @@
 import Foundation
 
 public enum IntervalScheduler {
-    public static let clockMinutes = [5, 15, 30, 60]
+    public static let clockMinutes = [1, 5, 15, 30]
     public static let timerSeconds = [30, 60, 300]
     public static let alarmSeconds = [30, 60, 120]
 

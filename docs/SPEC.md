@@ -9,7 +9,7 @@ A calm, accessible talking clock for iPhone and iPad on iOS 26+, with three tool
 ### Clock
 
 - Show the live time, date and the spoken phrase. Speak the time on demand.
-- Speak the time at a chosen interval (every 5 minutes, 15 minutes, 30 minutes, 1 hour, or off), aligned to the clock (for example :00, :05, :10 … for 5 minutes; :00, :15, :30, :45 for 15 minutes).
+- Keep announcements off until the user chooses 1, 5, 15, or 30 minutes. Speak at the next matching wall-clock boundary. For example, at 10:03:20 the one-minute setting next speaks at 10:04 and the five-minute setting at 10:05.
 - Interval announcements continue with the screen locked and the app in the background until the user turns them off.
 - Show when the next announcement will happen.
 

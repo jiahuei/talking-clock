@@ -6,7 +6,7 @@ This repository contains the iOS app and a [static web app](#web-app).
 
 A native SwiftUI talking clock for iPhone and iPad on **iOS 26+**, with **Clock**, **Alarm**, and **Timer** tools and the Halo Ramp sky-and-ring design.
 
-- Clock: tap to hear natural English time, or choose foreground announcements on 5/15/30/60-minute boundaries.
+- **Clock** speaks the time on demand or every 1, 5, 15, or 30 minutes while the app is open.
 - Alarm: one-time or weekly repeats, spoken time and label, previews, confirmed deletion, and 2–15 minute snoozes shown under their parent.
 - Timer: presets or a custom 1-second to 23:59:59 duration, pause/resume/reset, foreground remaining-time speech, and an AlarmKit final alert with a countdown Live Activity.
 - Local persistence and recoverable alarm scheduling; no account, analytics, purchases, or runtime network dependency.

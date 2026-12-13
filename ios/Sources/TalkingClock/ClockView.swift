@@ -34,7 +34,7 @@ struct ClockView: View {
                                 Text("Speak the time every").font(.subheadline)
                                 Picker("Speak the time every", selection: $session.clockMinutes) {
                                     ForEach(IntervalScheduler.clockMinutes, id: \.self) { minutes in
-                                        Text(minutes == 60 ? "1 hour" : "\(minutes) min").tag(minutes)
+                                        Text("\(minutes) min").tag(minutes)
                                     }
                                     Text("Off").tag(0)
                                 }.pickerStyle(.segmented)

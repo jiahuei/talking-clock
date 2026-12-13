@@ -45,6 +45,7 @@ final class SpokenToolsTests: XCTestCase {
     /// Ensures clock boundaries align to wall time and never repeat the current boundary.
     func testClockBoundaries() {
         let date = calendar.date(from: DateComponents(year: 2030, month: 1, day: 1, hour: 23, minute: 45))!
+        XCTAssertEqual(IntervalScheduler.clockMinutes, [1, 5, 15, 30])
         for interval in IntervalScheduler.clockMinutes {
             let next = IntervalScheduler.nextClock(after: date, minutes: interval, calendar: calendar)!
             XCTAssertGreaterThan(next, date)
@@ -52,9 +53,20 @@ final class SpokenToolsTests: XCTestCase {
             XCTAssertEqual(calendar.component(.second, from: next), 0)
         }
         XCTAssertNil(IntervalScheduler.nextClock(after: date, minutes: 0))
+        XCTAssertNil(IntervalScheduler.nextClock(after: date, minutes: 60))
         XCTAssertEqual(
             IntervalScheduler.nextClock(after: date, minutes: 15, calendar: calendar),
             date.addingTimeInterval(900))
+    }
+
+    /// Ensures one-minute announcements use the next whole minute, even just before midnight.
+    func testOneMinuteClockBoundaries() {
+        let minute = calendar.date(from: DateComponents(year: 2030, month: 1, day: 1, hour: 23, minute: 59))!
+        for offset in [0, 23.5, 59.9] {
+            XCTAssertEqual(
+                IntervalScheduler.nextClock(after: minute.addingTimeInterval(offset), minutes: 1, calendar: calendar),
+                minute.addingTimeInterval(60))
+        }
     }
 
     /// Ensures DST gaps and repeated hours still produce a future aligned local boundary.
@@ -63,6 +75,9 @@ final class SpokenToolsTests: XCTestCase {
         calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
         for timestamp in ["2030-03-10T09:59:59Z", "2030-11-03T08:59:59Z"] {
             let date = ISO8601DateFormatter().date(from: timestamp)!
+            XCTAssertEqual(
+                IntervalScheduler.nextClock(after: date, minutes: 1, calendar: calendar),
+                date.addingTimeInterval(1))
             let next = IntervalScheduler.nextClock(after: date, minutes: 15, calendar: calendar)!
             XCTAssertGreaterThan(next, date)
             XCTAssertLessThanOrEqual(next.timeIntervalSince(date), 901)
