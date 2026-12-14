@@ -8,6 +8,8 @@ struct AlarmEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var previewing = false
     @State private var message: String?
+    @State private var deleting: AlarmRecord?
+    private var isSaved: Bool { store.records.contains(where: { $0.id == alarm.id }) }
 
     private var time: Binding<Date> {
         Binding(
@@ -89,8 +91,17 @@ struct AlarmEditor: View {
                             ? "An English voice announces the scheduled time, even when the app is closed. Open the app from the system alarm to snooze."
                             : "Plays the system alarm sound. Open the app from the system alarm to snooze.")
                 }
+                if isSaved {
+                    Section {
+                        Button("Delete alarm", role: .destructive) {
+                            audio.stop()
+                            // Confirm the saved alarm, not unsaved edits to its time or label.
+                            deleting = store.records.first { $0.id == alarm.id }
+                        }.disabled(previewing || store.needsRecovery || store.storageFailed)
+                    }
+                }
             }
-            .navigationTitle(store.records.contains(where: { $0.id == alarm.id }) ? "Edit alarm" : "New alarm")
+            .navigationTitle(isSaved ? "Edit alarm" : "New alarm")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -114,12 +125,21 @@ struct AlarmEditor: View {
                 if store.isBusy { ProgressView("Saving alarm…").padding().background(.regularMaterial, in: Capsule()) }
             }
             .alert(
-                "Couldn’t prepare alarm",
+                "Alarm needs attention",
                 isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })
             ) {
                 Button("OK") { message = nil }
             } message: {
                 Text(message ?? "")
+            }
+            .alarmDeleteConfirmation(for: $deleting, store: store) { deleted in
+                if deleted {
+                    dismiss()
+                } else {
+                    // The main view's alert cannot appear over this sheet.
+                    message = store.errorMessage
+                    store.errorMessage = nil
+                }
             }
             .onDisappear { audio.stop() }
         }

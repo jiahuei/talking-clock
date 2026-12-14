@@ -42,6 +42,19 @@ final class SpokenToolsTests: XCTestCase {
         XCTAssertEqual(SpokenTime.duration(3600), "one hour")
     }
 
+    /// Ensures on-screen labels use the reference's digit forms and never show a pending time as zero minutes away.
+    func testDisplayDurations() {
+        XCTAssertEqual(DisplayDuration.until(535), "in 9 min")
+        XCTAssertEqual(DisplayDuration.until(540), "in 9 min")
+        XCTAssertEqual(DisplayDuration.until(5), "in 1 min")
+        XCTAssertEqual(DisplayDuration.until(3600), "in 1 h")
+        XCTAssertEqual(DisplayDuration.until(42_000), "in 11 h 40 min")
+        XCTAssertEqual(DisplayDuration.long(5405), "1 hour 30 minutes 5 seconds")
+        XCTAssertEqual(DisplayDuration.long(300), "5 minutes")
+        XCTAssertEqual(DisplayDuration.long(61), "1 minute 1 second")
+        XCTAssertEqual(DisplayDuration.short(5405), "1 h 30 min 5 s")
+    }
+
     /// Ensures clock boundaries align to wall time and never repeat the current boundary.
     func testClockBoundaries() {
         let date = calendar.date(from: DateComponents(year: 2030, month: 1, day: 1, hour: 23, minute: 45))!

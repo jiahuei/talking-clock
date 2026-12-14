@@ -33,12 +33,11 @@ import XCTest
     func testClockScreens() {
         let app = launch()
         capture("clock", showing: app.staticTexts["Speaking is off"])
-        let intervals = app.segmentedControls.firstMatch.buttons
-        XCTAssertFalse(intervals["1 hour"].exists)
-        selectInterval(intervals["1 min"])
+        XCTAssertFalse(app.buttons["1 hour"].exists)
+        selectInterval(app.buttons["1 min"])
         capture("clock-minute", showing: app.staticTexts["in 1 min"])
         XCTAssertTrue(app.staticTexts["Background speech is on. Choose Off or stop from the Live Activity."].exists)
-        selectInterval(intervals["Off"])
+        selectInterval(app.buttons["Off"])
         XCTAssertTrue(app.staticTexts["Speaking is off"].waitForExistence(timeout: 5))
         app.buttons["About"].tap()
         capture("about", showing: app.navigationBars["About"])
@@ -50,12 +49,12 @@ import XCTest
     func testClockWithoutLiveActivity() {
         let app = launch(scenario: "foreground")
         XCTAssertTrue(app.staticTexts["Speaking is off"].waitForExistence(timeout: 10))
-        selectInterval(app.segmentedControls.firstMatch.buttons["1 min"])
+        selectInterval(app.buttons["1 min"])
         capture("clock-foreground", showing: app.staticTexts["in 1 min"])
         XCTAssertTrue(app.staticTexts["Live Activity unavailable. Keep the app open for announcements."].exists)
     }
 
-    /// Covers the empty list, both ends of the alarm editor, and the saved alarm's delete confirmation.
+    /// Covers the empty list, both ends of the alarm editor, and the editor's delete confirmation for a saved alarm.
     func testAlarmScreens() {
         let app = launch()
         app.tabBars.buttons["Alarm"].tap()
@@ -63,12 +62,12 @@ import XCTest
         app.buttons["Add alarm"].tap()
         capture("alarm-new", showing: app.navigationBars["New alarm"])
         app.buttons["Save"].tap()
-        capture("alarms", showing: app.buttons["Delete alarm"])
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Edit '")).firstMatch.tap()
+        let edit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Edit '")).firstMatch
+        capture("alarms", showing: edit)
+        edit.tap()
         capture("alarm-edit", showing: app.navigationBars["Edit alarm"])
         app.swipeUp()
         capture("alarm-sound", showing: app.buttons["Stop preview"])
-        app.buttons["Cancel"].tap()
         app.buttons["Delete alarm"].tap()
         let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Delete '")).firstMatch
         capture("alarm-delete", showing: title)

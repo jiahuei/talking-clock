@@ -140,7 +140,8 @@ public struct SkyPalette: Sendable {
             edgeOpacity: lightText ? 0.13 : 0.85,
             accent: lightText ? SkyColor(255, 179, 107) : SkyColor(217, 102, 26),
             accentText: lightText ? SkyColor(255, 179, 107) : SkyColor(194, 88, 15),
-            onAccent: lightText ? SkyColor(26, 18, 8) : SkyColor(255, 255, 255))
+            onAccent: lightText ? SkyColor(26, 18, 8) : SkyColor(255, 255, 255),
+            selectedText: lightText ? SkyColor(12, 20, 40) : SkyColor(255, 255, 255))
     }
 
     // Ported from the attached reference; twilight chroma is already softened by 0.50 in these stops.
@@ -425,4 +426,6 @@ public struct SkyTokens: Sendable {
     public var accent: SkyColor
     public var accentText: SkyColor
     public var onAccent: SkyColor
+    /// Text on a control filled with the text colour, such as a selected segment or chip.
+    public var selectedText: SkyColor
 }

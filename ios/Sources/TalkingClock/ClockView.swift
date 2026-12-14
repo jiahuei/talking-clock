@@ -10,66 +10,67 @@ struct ClockView: View {
     var body: some View {
         SkyScreen {
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                ScrollView {
-                    VStack(spacing: 28) {
-                        HStack {
-                            Text(context.date, format: .dateTime.weekday(.wide).month(.abbreviated).day())
-                                .font(.title3.weight(.medium)).accessibilityAddTraits(.isHeader)
-                            Spacer()
-                            Button("About", systemImage: "info.circle") { showingAbout = true }
-                                .labelStyle(.iconOnly).frame(width: 44, height: 44).glassEffect()
+                HaloPage {
+                    HStack {
+                        Text(context.date, format: .dateTime.weekday(.wide).month(.abbreviated).day())
+                            .haloFont(.sans, 20, weight: 500, tracking: -0.01).lineLimit(1).minimumScaleFactor(0.7)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        HaloIconButton(title: "About", systemImage: "info.circle", diameter: 36) { showingAbout = true }
+                            .padding(.trailing, -8)
+                    }.frame(minHeight: 40)
+                    Spacer(minLength: 16)
+                    Button {
+                        speak()
+                    } label: {
+                        HaloRing(progress: progress(at: context.date), glow: audio.isSpeaking ? 0.30 : 0) {
+                            HaloTime(date: context.date)
                         }
-                        Button {
-                            speak()
-                        } label: {
-                            HaloRing(progress: progress(at: context.date), glowing: audio.isSpeaking) {
-                                HaloTime(date: context.date)
-                            }
-                        }.buttonStyle(.plain).accessibilityLabel(phrase(at: context.date, introduction: true))
-                        Text(phrase(at: context.date, introduction: false))
-                            .font(.system(.title2, design: .serif).italic()).multilineTextAlignment(.center)
-                            .frame(maxWidth: 300)
-                        GlassPanel {
-                            VStack(alignment: .leading, spacing: 18) {
-                                Text("Speak the time every").font(.subheadline)
-                                ClockIntervalPicker(clock: clock)
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        if let next = clock.next {
-                                            Text("Next at \(next.formatted(date: .omitted, time: .shortened))")
-                                            Text(
-                                                "in \(max(1, Int(ceil(next.timeIntervalSince(context.date) / 60)))) min"
-                                            ).font(.caption)
-                                        } else if clock.minutes > 0 {
-                                            Text("Preparing announcements…")
-                                        } else {
-                                            Text("Speaking is off")
-                                            Text("Tap the time to hear it").font(.caption)
-                                        }
+                    }.buttonStyle(.plain).accessibilityLabel(phrase(at: context.date, introduction: true))
+                        .accessibilityHint("Say the time")
+                    Text(phrase(at: context.date, introduction: false))
+                        .haloFont(.serif, 24, weight: 350, italic: true, lineHeight: 1.2)
+                        .multilineTextAlignment(.center).frame(maxWidth: 288).padding(.top, 20)
+                    Spacer(minLength: 20)
+                    GlassPanel {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Speak the time every").haloLabel().padding(.horizontal, 4).padding(.bottom, 8)
+                            ClockIntervalPicker(clock: clock)
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    if let next = clock.next {
+                                        Text("Next at \(haloTime(next))")
+                                        Text(DisplayDuration.until(next.timeIntervalSince(context.date))).haloLabel()
+                                    } else if clock.minutes > 0 {
+                                        Text("Preparing announcements…")
+                                    } else {
+                                        Text("Speaking is off")
+                                        Text("Tap the time to hear it").haloLabel()
                                     }
-                                    Spacer()
-                                    Button(
-                                        audio.isSpeaking ? "Stop" : "Say the time",
-                                        systemImage: audio.isSpeaking ? "stop.fill" : "waveform"
-                                    ) {
-                                        if audio.isSpeaking { audio.stop() } else { speak() }
-                                    }.labelStyle(.iconOnly).buttonStyle(.borderedProminent).buttonBorderShape(.circle)
-                                        .controlSize(.large)
-                                }
-                                if clock.minutes > 0 {
-                                    Text(
-                                        clock.hasActivity
-                                            ? "Background speech is on. Choose Off or stop from the Live Activity."
-                                            : "Live Activity unavailable. Keep the app open for announcements."
-                                    ).font(.footnote)
-                                }
+                                }.haloFont(.sans, 15, weight: 400, lineHeight: 1.3).padding(.leading, 4)
+                                Spacer(minLength: 0)
+                                speakButton
+                            }.padding(.top, 12)
+                            if clock.minutes > 0 {
+                                Text(
+                                    clock.hasActivity
+                                        ? "Background speech is on. Choose Off or stop from the Live Activity."
+                                        : "Live Activity unavailable. Keep the app open for announcements."
+                                ).haloLabel().padding(.horizontal, 4).padding(.top, 10)
                             }
                         }
-                    }.padding(20).frame(maxWidth: 540).frame(maxWidth: .infinity)
+                    }
                 }
             }
         }
-        .sheet(isPresented: $showingAbout) { AboutView() }
+        .sheet(isPresented: $showingAbout) { AboutView().haloSystemSheet() }
+    }
+
+    private var speakButton: some View {
+        Button(audio.isSpeaking ? "Stop" : "Say the time") {
+            if audio.isSpeaking { audio.stop() } else { speak() }
+        }.buttonStyle(SpeakButtonStyle(speaking: audio.isSpeaking))
+            .accessibilityLabel(audio.isSpeaking ? "Stop" : "Say the time")
     }
 
     private func speak() {
@@ -93,12 +94,23 @@ private struct ClockIntervalPicker: View {
     let clock: ClockAnnouncements
 
     var body: some View {
-        Picker("Speak the time every", selection: Binding(get: { clock.minutes }, set: clock.select)) {
-            ForEach(IntervalScheduler.clockMinutes, id: \.self) { minutes in
-                Text("\(minutes) min").tag(minutes)
-            }
-            Text("Off").tag(0)
-        }.pickerStyle(.segmented)
+        HaloSegmented(
+            title: "Speak the time every", selection: Binding(get: { clock.minutes }, set: clock.select),
+            options: IntervalScheduler.clockMinutes.map { ("\($0) min", $0) } + [("Off", 0)])
+    }
+}
+
+/// The 58-point accent circle: a waveform to speak, or a stop square while speaking.
+private struct SpeakButtonStyle: ButtonStyle {
+    let speaking: Bool
+    @Environment(\.halo) private var palette
+    func makeBody(configuration: Configuration) -> some View {
+        Image(systemName: speaking ? "stop.fill" : "waveform").font(
+            .system(size: speaking ? 18 : 22, weight: .semibold)
+        )
+        .foregroundStyle(palette.onAccent.color).frame(width: 58, height: 58)
+        .background(palette.accent.color, in: Circle())
+        .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
