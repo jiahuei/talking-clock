@@ -54,7 +54,8 @@ struct TimerView: View {
                                 title: "Say what's left every", selection: $session.timerInterval,
                                 options: [("30 s", 30), ("1 min", 60), ("5 min", 300)])
                             Text("Keep the app open for interval speech. The final alert uses the system alarm.")
-                                .haloLabel().padding(.horizontal, 4).padding(.top, 10)
+                                .haloLabel().fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
+                                .padding(.top, 10)
                         }
                     }.padding(.top, 16)
                     RatioRow(ratio: 1.6) {

@@ -370,7 +370,17 @@ struct HaloRing<Content: View>: View {
 
     var body: some View {
         ZStack {
-            // The glow reaches 22% of the ring's size beyond it on each side and does not affect layout.
+            Circle().stroke(palette.hairline, lineWidth: 2)
+            Circle().trim(from: 0, to: min(1, max(0, progress)))
+                .stroke(palette.accent.color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(reduceMotion ? nil : .linear(duration: 0.3), value: progress)
+            content()
+        }
+        .frame(width: diameter, height: diameter)
+        .background {
+            // The glow reaches 22% of the ring's size beyond it on each side.
+            // As a background it cannot enlarge the ring's frame, which would also enlarge the ring's strokes.
             Circle().fill(
                 RadialGradient(
                     colors: [palette.accent.color, palette.accent.color.opacity(0)], center: .center, startRadius: 0,
@@ -384,13 +394,7 @@ struct HaloRing<Content: View>: View {
             }
             .onAppear { breathing = true }
             .allowsHitTesting(false)
-            Circle().stroke(palette.hairline, lineWidth: 2)
-            Circle().trim(from: 0, to: min(1, max(0, progress)))
-                .stroke(palette.accent.color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .animation(reduceMotion ? nil : .linear(duration: 0.3), value: progress)
-            content()
-        }.frame(width: diameter, height: diameter)
+        }
     }
 }
 

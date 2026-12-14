@@ -56,7 +56,8 @@ struct ClockView: View {
                                     clock.hasActivity
                                         ? "Background speech is on. Choose Off or stop from the Live Activity."
                                         : "Live Activity unavailable. Keep the app open for announcements."
-                                ).haloLabel().padding(.horizontal, 4).padding(.top, 10)
+                                ).haloLabel().fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
+                                    .padding(.top, 10)
                             }
                         }
                     }
