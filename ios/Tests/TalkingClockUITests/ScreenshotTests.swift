@@ -10,12 +10,13 @@ import XCTest
     }
 
     private func capture(_ name: String, showing element: XCUIElement) {
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "Missing screen: \(name)")
+        let ready = element.waitForExistence(timeout: 10)
         let attachment = XCTAttachment(
             data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
-        attachment.name = "screen-\(name)"
+        attachment.name = ready ? "screen-\(name)" : "screen-failed-\(name)"
         attachment.lifetime = .keepAlways
         add(attachment)
+        XCTAssertTrue(ready, "Missing screen: \(name)")
     }
 
     /// Checks the Clock picker and follows the About sheet to the in-app privacy policy.
@@ -38,10 +39,10 @@ import XCTest
     /// Ensures Clock explains the foreground limitation when a Live Activity can't start.
     func testClockWithoutLiveActivity() {
         let app = launch(scenario: "foreground")
+        XCTAssertTrue(app.staticTexts["Speaking is off"].waitForExistence(timeout: 10))
         app.segmentedControls.firstMatch.buttons["1 min"].tap()
-        capture(
-            "clock-foreground",
-            showing: app.staticTexts["Live Activity unavailable. Keep the app open for announcements."])
+        capture("clock-foreground", showing: app.staticTexts["in 1 min"])
+        XCTAssertTrue(app.staticTexts["Live Activity unavailable. Keep the app open for announcements."].exists)
     }
 
     /// Covers the empty list, both ends of the alarm editor, and the saved alarm's delete confirmation.

@@ -95,6 +95,8 @@ struct GlassPanel<Content: View>: View {
     @Environment(\.halo) private var palette
     var body: some View {
         content().padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            // Native pickers use the system appearance even when the sky has darkened at night.
+            .environment(\.colorScheme, palette.lightText ? .dark : .light)
             .background(palette.glass.color, in: RoundedRectangle(cornerRadius: 30))
             .overlay(RoundedRectangle(cornerRadius: 30).stroke(.white.opacity(palette.edgeOpacity), lineWidth: 1))
     }

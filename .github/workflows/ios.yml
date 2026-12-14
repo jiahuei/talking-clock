@@ -43,6 +43,13 @@ jobs:
         with:
           name: simulator-launch
           path: build/launch.png
+      - name: Build Release for iPhone and verify background audio
+        run: |
+          xcodebuild -project ios/TalkingClock.xcodeproj -scheme TalkingClock -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          INFO=build/Build/Products/Release-iphoneos/TalkingClock.app/Info.plist
+          test "$(plutil -extract UIBackgroundModes.0 raw -o - "$INFO")" = audio
+          test "$(plutil -extract NSSupportsLiveActivities raw -o - "$INFO")" = true
       - name: Capture app screens
         id: screens
         run: |
@@ -73,10 +80,3 @@ jobs:
           name: simulator-screenshots
           path: build/screenshots/*.png
           if-no-files-found: error
-      - name: Build Release for iPhone and verify background audio
-        run: |
-          xcodebuild -project ios/TalkingClock.xcodeproj -scheme TalkingClock -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
-          INFO=build/Build/Products/Release-iphoneos/TalkingClock.app/Info.plist
-          test "$(plutil -extract UIBackgroundModes.0 raw -o - "$INFO")" = audio
-          test "$(plutil -extract NSSupportsLiveActivities raw -o - "$INFO")" = true
