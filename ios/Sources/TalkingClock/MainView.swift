@@ -118,12 +118,12 @@ struct MainView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Next alarm").haloLabel().padding(.bottom, 12)
                 if let (alarm, next) = store.nextAlarm(after: date) {
-                    HaloInlineTime(date: next, size: 54, weight: 280, periodSize: 24)
+                    HaloInlineTime(date: next, size: 54, weight: 280, periodSize: 24, opticalSize: 72)
                     Text(
                         "\(alarm.label)\(alarm.parentID == nil ? "" : ", snoozed"), \(DisplayDuration.until(next.timeIntervalSince(date)))"
                     ).haloFont(.serif, 18, weight: 350, italic: true).padding(.top, 4)
                 } else {
-                    Text("None").haloFont(.serif, 54, weight: 280, tracking: -0.02, lineHeight: 1)
+                    Text("None").haloFont(.serif, 54, weight: 280, tracking: -0.02, lineHeight: 1, opticalSize: 72)
                     Text("Turn on an alarm below").haloFont(.serif, 18, weight: 350, italic: true).padding(.top, 4)
                 }
             }

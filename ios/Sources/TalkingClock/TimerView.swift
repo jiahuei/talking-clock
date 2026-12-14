@@ -27,7 +27,10 @@ struct TimerView: View {
                     HaloRing(progress: Double(remaining) / Double(timer.countdown.duration), diameter: 272) {
                         VStack(spacing: 6) {
                             Text(digits(remaining))
-                                .haloFont(.serif, 92, weight: 280, tracking: -0.035, lineHeight: 0.9, scales: false)
+                                .haloFont(
+                                    .serif, 92, weight: 280, tracking: -0.035, lineHeight: 0.9, opticalSize: 72,
+                                    scales: false
+                                )
                                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.3)
                             ViewThatFits(in: .horizontal) {
                                 Text("of \(DisplayDuration.long(timer.countdown.duration))")

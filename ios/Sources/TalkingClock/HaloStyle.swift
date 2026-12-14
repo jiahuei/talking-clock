@@ -1,4 +1,5 @@
 import AlarmCore
+import CoreText
 import SwiftUI
 
 extension SkyColor {
@@ -136,27 +137,27 @@ enum HaloFamily {
     case sans
 }
 
-/// A resolved type role from issue #7 section 5.1.
+/// A resolved type role from issue #7 section 5.1, set in the bundled Newsreader and Geist variable fonts.
 struct HaloFont {
     let font: Font
     /// The natural line height, used to tighten or loosen lines to the reference's CSS line heights.
     let lineHeight: CGFloat
 
-    // The app uses the system New York and SF Pro substitutes that issue #7 permits.
-    // They offer fixed weight steps, so each CSS weight maps to the nearest step.
-    init(_ family: HaloFamily, size: CGFloat, weight: CGFloat, italic: Bool) {
-        let step: (Font.Weight, UIFont.Weight) =
-            switch weight {
-            case ..<350: (.light, .light)
-            case ..<450: (.regular, .regular)
-            case ..<550: (.medium, .medium)
-            default: (.semibold, .semibold)
-            }
-        let font = Font.system(size: size, weight: step.0, design: family == .serif ? .serif : .default)
-        self.font = italic ? font.italic() : font
-        var descriptor = UIFont.systemFont(ofSize: size, weight: step.1).fontDescriptor
-        if family == .serif { descriptor = descriptor.withDesign(.serif) ?? descriptor }
-        lineHeight = UIFont(descriptor: descriptor, size: size).lineHeight
+    // OpenType axis tags as Core Text variation identifiers.
+    private static let weightAxis = NSNumber(value: 0x7767_6874)  // 'wght'
+    private static let opticalSizeAxis = NSNumber(value: 0x6F70_737A)  // 'opsz'
+
+    /// Newsreader's optical size follows the point size, as CSS does by default, unless `opticalSize` is given.
+    init(_ family: HaloFamily, size: CGFloat, weight: CGFloat, italic: Bool, opticalSize: CGFloat? = nil) {
+        // These are the PostScript names inside the files listed under UIAppFonts.
+        let name = family == .sans ? "Geist-Regular" : italic ? "Newsreader16pt-Italic" : "Newsreader16pt-Regular"
+        var axes = [Self.weightAxis: weight]
+        if family == .serif { axes[Self.opticalSizeAxis] = min(72, max(6, opticalSize ?? size)) }
+        let descriptor = CTFontDescriptorCreateWithAttributes(
+            [kCTFontNameAttribute as String: name, kCTFontVariationAttribute as String: axes] as CFDictionary)
+        let face = CTFontCreateWithFontDescriptor(descriptor, size, nil)
+        font = Font(face)
+        lineHeight = CTFontGetAscent(face) + CTFontGetDescent(face) + CTFontGetLeading(face)
     }
 }
 
@@ -167,6 +168,7 @@ private struct HaloFontModifier: ViewModifier {
     let italic: Bool
     let tracking: CGFloat
     let lineHeight: CGFloat?
+    let opticalSize: CGFloat?
     let scales: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -177,7 +179,7 @@ private struct HaloFontModifier: ViewModifier {
                 for: size,
                 compatibleWith: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize)))
             : size
-        let resolved = HaloFont(family, size: points, weight: weight, italic: italic)
+        let resolved = HaloFont(family, size: points, weight: weight, italic: italic, opticalSize: opticalSize)
         // CSS line height spreads the difference evenly above and below each line.
         let extra = lineHeight.map { $0 * points - resolved.lineHeight } ?? 0
         content.font(resolved.font).tracking(tracking * points)
@@ -188,21 +190,22 @@ private struct HaloFontModifier: ViewModifier {
 extension View {
     /// Applies a Halo Ramp type role. Sizes are in points and `tracking` is in ems, as in the reference CSS.
     /// Interface text scales with Dynamic Type; pass `scales: false` for the fixed display times inside rings.
+    /// Display times pass an `opticalSize` of 72 to use Newsreader's display cut at any size.
     func haloFont(
         _ family: HaloFamily, _ size: CGFloat, weight: CGFloat, italic: Bool = false, tracking: CGFloat = 0,
-        lineHeight: CGFloat? = nil, scales: Bool = true
+        lineHeight: CGFloat? = nil, opticalSize: CGFloat? = nil, scales: Bool = true
     ) -> some View {
         modifier(
             HaloFontModifier(
                 family: family, size: size, weight: weight, italic: italic, tracking: tracking,
-                lineHeight: lineHeight, scales: scales))
+                lineHeight: lineHeight, opticalSize: opticalSize, scales: scales))
     }
 
     /// Keeps the app's system orange in a sheet presented from a tab.
     /// The sky's accent text is pale at night and would be hard to read on the sheet's own background.
     func haloSystemSheet() -> some View { tint(.orange) }
 
-    /// Secondary labels: the sans face at 13.5 in the secondary colour.
+    /// Secondary labels: Geist 400 at 13.5 in the secondary colour.
     func haloLabel() -> some View { modifier(HaloLabel()) }
 }
 
@@ -412,7 +415,9 @@ struct HaloTime: View {
         let parts = haloTimeParts(date)
         VStack(spacing: 4) {
             Text(parts.time)
-                .haloFont(.serif, size, weight: 280, tracking: -0.035, lineHeight: 0.9, scales: false)
+                .haloFont(
+                    .serif, size, weight: 280, tracking: -0.035, lineHeight: 0.9, opticalSize: 72, scales: false
+                )
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.4)
             if let period = parts.period {
                 Text(period).haloFont(.serif, periodSize, weight: 350, italic: true, scales: false)
@@ -428,11 +433,14 @@ struct HaloInlineTime: View {
     var size: CGFloat
     var weight: CGFloat
     var periodSize: CGFloat
+    var opticalSize: CGFloat?
 
     var body: some View {
         let parts = haloTimeParts(date)
         HStack(alignment: .firstTextBaseline, spacing: periodSize / 6) {
-            Text(parts.time).haloFont(.serif, size, weight: weight, tracking: -0.02, lineHeight: 1).monospacedDigit()
+            Text(parts.time)
+                .haloFont(.serif, size, weight: weight, tracking: -0.02, lineHeight: 1, opticalSize: opticalSize)
+                .monospacedDigit()
             if let period = parts.period { Text(period).haloFont(.serif, periodSize, weight: 350, italic: true) }
         }.lineLimit(1).accessibilityElement(children: .combine)
     }
