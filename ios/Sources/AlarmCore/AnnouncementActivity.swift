@@ -4,6 +4,7 @@
     import Foundation
 
     public struct AnnouncementActivity: ActivityAttributes {
+        public static let stop = Notification.Name("StopClockAnnouncements")
         public struct ContentState: Codable, Hashable {
             public var nextAnnouncement: Date
             public init(nextAnnouncement: Date) { self.nextAnnouncement = nextAnnouncement }
@@ -14,11 +15,10 @@
 
     public struct StopAnnouncementsIntent: LiveActivityIntent {
         public static var title: LocalizedStringResource = "Stop announcements"
-        public static var openAppWhenRun = true
         public init() {}
         public func perform() async throws -> some IntentResult {
             await MainActor.run {
-                NotificationCenter.default.post(name: Notification.Name("StopAnnouncementSpike"), object: nil)
+                NotificationCenter.default.post(name: AnnouncementActivity.stop, object: nil)
             }
             return .result()
         }

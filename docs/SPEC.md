@@ -51,6 +51,6 @@ No freemium limit, StoreKit, or volume manipulation in this rewrite.
 
 ## Delivery verification and desktop scope
 
-This is the target product contract from issue #7, not a claim of completed device verification. See [delivery investigation](delivery-investigation.md) for the background-audio decision gate and implementation status.
+This is the target product contract from issue #7, not a claim of completed device verification. See [delivery investigation](delivery-investigation.md) for the pre-publication device checks and implementation status.
 
 Issue #4 is consolidated into #7 as the native macOS workstream. The three tools, phrases, snooze rules and Halo Ramp design above take priority over the earlier alarm-only brief. Reuse portable AlarmCore code, but establish native Mac scheduling separately; do not assume iOS AlarmKit support. Desktop scope includes keyboard navigation, VoiceOver, local persistence, a menu-bar/launch-at-login evaluation, and documented sleep, window-close, quit, restart and missed-alarm behavior.

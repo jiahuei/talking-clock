@@ -20,7 +20,7 @@ The [recorded CI run](https://github.com/jiahuei/ios-talking-clock/actions/runs/
 - [ ] Verify custom spoken sounds with the app foregrounded, backgrounded, terminated, and after restart/unlock.
 - [ ] Test silent mode, Focus, permission denial/revocation, and system volume.
 - [ ] Confirm stop, snooze, repeat schedules, DST, and time-zone behavior.
-- [ ] Record the hour-long background speech spike and choose the production architecture before enabling it.
+- [ ] Before publication, verify [Clock background speech on a locked iPhone](docs/delivery-investigation.md#verify-clock-speech-before-publication) for at least an hour on the release candidate. Record playback times, audio routes and Stop behavior.
 - [ ] Verify AlarmKit custom-sound duration/replay before exposing 30/60/120-second ringing cadence.
 - [ ] Verify Timer countdown Live Activity, pause/resume/reset, and spoken final alert after force-quit.
 - [ ] Test accessibility, iPad, landscape, and light/dark appearance.

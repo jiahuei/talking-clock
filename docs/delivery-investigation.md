@@ -1,10 +1,8 @@
 # Halo Ramp delivery investigation
 
-## Status and decision gate
+## Status
 
-Issue [#7](https://github.com/jiahuei/talking-clock/issues/7) is the product contract; [#4](https://github.com/jiahuei/talking-clock/issues/4) is consolidated into its native macOS workstream. This implementation is a draft, not a verified background-speaking release.
-
-The Linux environment can execute AlarmCore tests and inspect the reference in Chromium. It cannot run Xcode, an iPhone, or a native Mac app. No physical-device spike result has been obtained. Production background announcements and their Live Activity must remain gated until the required hour-long experiment succeeds. Foreground interval speech and system timer completion can be developed independently of that decision.
+Clock background speech is enabled in Debug and Release. Physical-device validation remains a requirement before publication. No locked iPhone result has been recorded. Issue [#7](https://github.com/jiahuei/talking-clock/issues/7) tracks the remaining product work, including the native macOS scope from [#4](https://github.com/jiahuei/talking-clock/issues/4).
 
 ## API evidence
 
@@ -13,30 +11,31 @@ The Linux environment can execute AlarmCore tests and inspect the reference in C
 - [Custom alert sound names](<https://developer.apple.com/documentation/activitykit/alertconfiguration/alertsound/named(_:)>) resolve in the bundle or Library/Sounds. That page does **not** specify a maximum duration or promise continuous replay. Apple's [notification sound documentation](https://developer.apple.com/documentation/usernotifications/unnotificationsound) imposes a below-30-second limit on notification sounds; this is not proof that AlarmKit supports a 120-second speech cadence.
 - [Voice prompt mode](https://developer.apple.com/documentation/avfaudio/avaudiosession/mode-swift.struct/voiceprompt) supports navigation-style speech routing. Ducking and interrupting spoken audio are documented options. A playback session and background mode permit ongoing playback; neither documents a right to resume arbitrary speech after a silent 15-minute suspension.
 
-## Implemented independently of the gate
+## Implemented
 
 - Shared English clock, alarm-label and remaining-duration phrases; calendar-aligned clock boundaries and remaining-time timer multiples.
 - Clock, Alarm and Timer screens, About sheet, natural time displays, and the reference's OKLCH sky and contrast tokens. Uses the reference's permitted New York/SF system font substitutes.
-- Foreground interval announcements. Clock starts off until the user chooses an interval. Leaving the foreground stops the announcement tasks; returning recomputes future boundaries without replaying missed speech.
+- Clock starts off. Choosing 1, 5, 15 or 30 minutes creates a session. A Live Activity displays the next local time and a Stop button. If the activity cannot start, Clock shows a foreground-only message and clears queued speech when the app becomes inactive. Timer interval speech remains foreground-only.
 - AlarmKit timer completion with a prepared "Time's up" sound, countdown widget and Stop control. Pause, resume and reset operate on the system timer before updating the local presentation. A stable dedicated timer identifier makes Reset possible after UI-state loss.
 - Snooze migration from document version 1 to 2, including pending journal snapshots. Values valid under the old 1–30 contract clamp to 2–15; corrupt values are rejected and preserved. Editing an enabled parent leaves its already scheduled snooze intact.
 - Named delete confirmations and separate cancel-snooze confirmations. Cancelling a child preserves its parent.
 - Local in-app privacy text; the public policy URL still requires publication and review before submission.
 
-## Running the isolated device spike
+## Clock audio and Stop
 
-For a [short check from Clock](../QUICKSTART.md#test-background-speech-on-an-iphone), choose a nonzero interval in Debug, then open **Test background speech**. **Start test** hands playback to the experiment and switches the regular Clock to Off. The experiment prepares up to three future announcements at the selected interval. It skips boundaries that pass during preparation or are less than two seconds away.
+The app requests a Live Activity while the user is in Clock. It prepares up to three future speech clips at a time on an [AVAudioPlayerNode](https://developer.apple.com/documentation/avfaudio/avaudioplayernode) and replenishes the queue after playback. The player schedules audio at offsets from the first boundary. The app requests ducking during each clip and mixing between clips. It skips expired boundaries, replaces queued audio on interval or system clock changes, and never plays a silent loop.
 
-For the full check, add `-BackgroundSpeechSpike` to the Debug scheme's launch arguments in Xcode. Launch without the debugger and tap **Start test**. This queues fourteen five-minute boundaries, covering up to 70 minutes. Lock the device for at least an hour. Remove the launch argument to return to the regular app.
+**Off** and the Live Activity's **Stop announcements** control cancel queued audio and end the activity. Dismissing the activity or reaching [ActivityKit's eight-hour limit](https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities) also ends the session. If an interruption or a hardware format change stops playback, choose an interval again. Force-quitting stops Clock. Relaunching starts with Clock off.
 
-Both paths use the Debug audio background mode and queue the spoken clips at their scheduled offsets on an [AVAudioPlayerNode](https://developer.apple.com/documentation/avfaudio/avaudioplayernode). There is no looping silent track. Test whether playback survives the gaps, ducking briefly lowers other audio, and music or podcasts return after each phrase. Check both the next time and **Stop announcements** in the Live Activity while locked. Stop opens the app, cancels playback and ends the activity. Playback also ends after the last clip. There is no automatic restart or notification fallback.
+## Verify Clock speech before publication
 
-Record results in the PR before integrating a production session. The Release configuration excludes this test and its audio background mode.
+Use the [normal Clock controls](../QUICKSTART.md#test-background-speech-on-an-iphone) on the release candidate. Select **5 min** and lock the iPhone for at least an hour without the debugger. Verify the spoken times against local boundaries, including after the initial three clips. Repeat with music, a podcast, the silent switch and Bluetooth. Test a 30-minute gap, a route change, an interruption and returning to the foreground. Confirm other audio recovers after each phrase. Check both ways to stop, activity dismissal, disabled Live Activities and force-quit.
+
+Record the device, OS, build, expected and actual times, missed or repeated speech, audio restoration and Stop results in the PR. If locked delivery fails, resolve the failure before publication. A simulator build cannot establish that iOS will continue playback and refill the queue across long gaps.
 
 ## Outstanding acceptance gates
 
-- Run the section 3 continuous-programme spike for at least an hour locked, then repeat with music, silent switch and Bluetooth. Record model, OS/build, expected/actual announcement times, interruption handling, route changes and restoration of other audio. Do not interpret a simulator pass as evidence.
-- Decide the production background architecture from those results; implement the user-started session and its next-announcement/Stop Live Activity only after that decision. A notification fallback requires an explicit product decision because its behavior differs.
+- Complete the locked iPhone checks above. Timer background announcements remain outstanding. A notification fallback requires a separate product decision.
 - Verify actual AlarmKit sound duration and replay behavior for 30/60/120-second cadence on supported OS versions. Until then, the app retains a bounded tune-plus-phrase clip and does not expose a cadence setting it cannot honor.
 - Compare native screenshots at 07:00, 12:00, 18:50 and 23:00 in both appearances. Validate accessibility sizes, VoiceOver focus, Reduce Motion, iPad, landscape and 12/24-hour settings.
 - Validate the final timer alert and its sound after suspension, force-quit, restart/unlock, and system cancellation. Validate external pause/resume reconciliation from AlarmKit Live Activity timing, including devices where Live Activities are disabled or their timing is temporarily unavailable.

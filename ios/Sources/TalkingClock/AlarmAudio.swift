@@ -5,13 +5,12 @@ import Foundation
 import Observation
 
 private enum AudioFailure: LocalizedError {
-    case unavailable, tooLong, timedOut, busy
+    case unavailable, tooLong, timedOut
     var errorDescription: String? {
         switch self {
         case .unavailable: return "The speech sound could not be created. Try again with an installed English voice."
         case .tooLong: return "The spoken sound exceeded the alarm sound duration limit."
         case .timedOut: return "Creating the voice sound timed out. Please try again."
-        case .busy: return "Wait for the current sound preview to finish preparing."
         }
     }
 }
@@ -102,7 +101,10 @@ private final class SpeechFileWriter: @unchecked Sendable {
 @MainActor @Observable final class AlarmAudio: NSObject, AVAudioPlayerDelegate {
     private var renderer: AVSpeechSynthesizer?
     private var player: AVAudioPlayer?
-    private var rendering = false
+    private var rendering: Task<String, Error>?
+    // The clock and one-shot previews share the process-wide audio session.
+    // nil means no clock, false mixes between prompts, and true ducks during speech.
+    private var clockDucking: Bool?
     private(set) var isSpeaking = false
     private var playbackRequest = UUID()
 
@@ -111,6 +113,21 @@ private final class SpeechFileWriter: @unchecked Sendable {
     }
 
     func sound(text: String) async throws -> String {
+        // A clock refill can overlap a preview or an alarm save. Serialize synthesis
+        // so neither caller replaces the other's synthesizer or partially written file.
+        while let rendering {
+            _ = await rendering.result
+            try Task.checkCancellation()
+        }
+        let task = Task {
+            defer { rendering = nil }
+            return try await render(text: text)
+        }
+        rendering = task
+        return try await task.value
+    }
+
+    private func render(text: String) async throws -> String {
         let digest = SHA256.hash(data: Data("v2-en-US-\(text)".utf8)).map { String(format: "%02x", $0) }.joined()
         let name = "talking-clock-\(digest).caf"
         let directory = try FileManager.default.url(
@@ -124,12 +141,7 @@ private final class SpeechFileWriter: @unchecked Sendable {
         {
             return name
         }
-        guard !rendering else { throw AudioFailure.busy }
-        rendering = true
-        defer {
-            rendering = false
-            renderer = nil
-        }
+        defer { renderer = nil }
         let temporary = directory.appendingPathComponent("\(UUID().uuidString).caf")
         let synthesizer = AVSpeechSynthesizer()
         renderer = synthesizer
@@ -171,9 +183,9 @@ private final class SpeechFileWriter: @unchecked Sendable {
             guard request == playbackRequest else { return }
             let library = try FileManager.default.url(
                 for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
-            try activateSession()
             player = try AVAudioPlayer(
                 contentsOf: library.appendingPathComponent("Sounds").appendingPathComponent(name))
+            try updateSession()
             player?.delegate = self
             guard player?.play() == true else { throw AudioFailure.unavailable }
         } catch {
@@ -193,15 +205,38 @@ private final class SpeechFileWriter: @unchecked Sendable {
     func stop() {
         playbackRequest = UUID()
         isSpeaking = false
+        guard player != nil else { return }
         player?.stop()
         player = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        try? updateSession()
     }
 
-    private func activateSession() throws {
+    func startClock() throws {
+        clockDucking = false
+        try updateSession()
+    }
+
+    func setClockDucking(_ enabled: Bool) throws {
+        clockDucking = enabled
+        try updateSession()
+    }
+
+    func stopClock() {
+        guard clockDucking != nil else { return }
+        clockDucking = nil
+        try? updateSession()
+    }
+
+    private func updateSession() throws {
         let session = AVAudioSession.sharedInstance()
+        guard player != nil || clockDucking != nil else {
+            try session.setActive(false, options: .notifyOthersOnDeactivation)
+            return
+        }
+        let duck = player != nil || clockDucking == true
         try session.setCategory(
-            .playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
+            .playback, mode: .voicePrompt,
+            options: duck ? [.duckOthers, .interruptSpokenAudioAndMixWithOthers] : [.mixWithOthers])
         try session.setActive(true)
     }
 
@@ -210,7 +245,7 @@ private final class SpeechFileWriter: @unchecked Sendable {
             guard self.player === player else { return }
             self.player = nil
             self.isSpeaking = false
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            try? self.updateSession()
         }
     }
 }

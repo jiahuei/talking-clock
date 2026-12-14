@@ -33,15 +33,16 @@ After a successful deployment the bot posts or updates one preview link per PR w
 4. Run, add an alarm, and allow alarm access when asked. Permissions are requested when enabling an alarm, not at launch.
 5. Preview the spoken sound in the editor. To test system delivery, set an alarm a few minutes ahead, save, then lock the device.
 
-The app uses an English voice. With speech off, it uses the system alarm sound. To snooze, tap Open on the system alert and use the app's Snooze button; system Stop dismisses the alarm. Timer completion uses an AlarmKit countdown with a Live Activity. Clock and Timer interval speech currently requires the foreground; see [delivery gates](docs/delivery-investigation.md).
+The app uses an English voice. With speech off, it uses the system alarm sound. To snooze, tap Open on the system alert and use the app's Snooze button; system Stop dismisses the alarm. Timer completion uses an AlarmKit countdown with a Live Activity. Timer interval speech still requires the foreground. Clock uses its own Live Activity for background announcements.
 
 ## Test background speech on an iPhone
 
-1. Install the Debug build on an iPhone with Live Activities enabled. Launch it from the Home Screen so the debugger cannot affect suspension.
-2. In **Clock**, select **1 min**, tap **Test background speech**, then **Start test**. Starting the test turns the regular Clock announcements off to avoid duplicates.
-3. Wait for **Ready**, check the next time in the Live Activity, and lock the phone. Listen at the next few minute boundaries. Tap **Stop test** in the app or **Stop announcements** in the Live Activity to end early.
+1. Install a Debug or Release build on an iPhone with Live Activities enabled. Launch from the Home Screen without the debugger.
+2. In **Clock**, select **1 min**. Wait for the next scheduled time to appear, then lock the phone. Check that the Live Activity shows the same time. Listen for at least four announcements to check that the queue refills.
+3. Choose **Off** or tap **Stop announcements** on the Live Activity. Confirm the activity disappears and the next minute is silent. Choose another interval to restart.
+4. With Live Activities disabled, confirm that Clock explains the foreground limitation. Leave the app, return later and check that it skips missed minutes.
 
-The short test schedules up to three announcements at the selected interval. Stopping leaves the Clock set to **Off**. The separate [hour-long device check](docs/delivery-investigation.md#running-the-isolated-device-spike) is required before enabling background speech in Release.
+Use the same controls for the [hour-long iPhone check](docs/delivery-investigation.md#verify-clock-speech-before-publication) before publishing. No launch arguments or special test mode are needed.
 
 ## Automated checks
 
@@ -57,9 +58,9 @@ git diff --check
 
 Formatting CI runs on every branch push. Swift checks use the official `swift format` tool bundled with Swift 6+, pinned to Swift 6.2.4 in CI. The `ios/.swift-format` configuration keeps four-space indentation and a 120-column line length. To apply formatting, run `swift format format --in-place --recursive ios/Package.swift ios/Sources ios/Tests` with the same toolchain. The archived `v0/` is excluded.
 
-On pull requests, pushes to `main`, and tags matching `v*`, [iOS CI](.github/workflows/ios.yml) runs package tests, an unsigned simulator build, and a launch smoke test on macOS with Xcode 26. Download `simulator-launch` for the normal launch and `simulator-screenshots` for named PNGs of Clock, About, Privacy Policy, alarms, both editor modes, ringing, snoozing, confirmations, Timer, and its custom picker. The workflow also exports captures completed before a UI test failure.
+On pull requests, pushes to `main`, and tags matching `v*`, [iOS CI](.github/workflows/ios.yml) runs package tests, an unsigned simulator build, a launch smoke test and an unsigned Release build for iPhone on macOS with Xcode 26. CI checks that the packaged Release app declares background audio and Live Activities. Download `simulator-launch` for the normal launch and `simulator-screenshots` for named PNGs of Clock, About, Privacy Policy, alarms, both editor modes, ringing, snoozing, confirmations, Timer, and its custom picker. The workflow also exports captures completed before a UI test failure.
 
-To repeat the screen checks locally, select an iOS 26 iPhone simulator in the shared `TalkingClock` scheme and choose **Product > Test**. Open the test report to inspect the attachments. [ScreenshotTests](ios/Tests/TalkingClockUITests/ScreenshotTests.swift) uses synthetic alarms and a separate timer store in the Debug simulator build. It opens the background test sheet without starting playback. These tests do not verify physical-device delivery.
+To repeat the screen checks locally, select an iOS 26 iPhone simulator in the shared `TalkingClock` scheme and choose **Product > Test**. Open the test report to inspect the attachments. [ScreenshotTests](ios/Tests/TalkingClockUITests/ScreenshotTests.swift) uses synthetic alarms and a separate timer store in the Debug simulator build. It simulates available and unavailable Live Activities without playing audio. These tests do not verify physical-device delivery.
 
 ## Storage and recovery
 

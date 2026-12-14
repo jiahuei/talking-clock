@@ -5,10 +5,7 @@ struct ClockView: View {
     let audio: AlarmAudio
     @Bindable var session: AnnouncementSession
     @State private var showingAbout = false
-    #if DEBUG
-        @State private var showingSpeechTest = false
-    #endif
-    @Environment(\.scenePhase) private var phase
+    private var clock: ClockAnnouncements { session.clock }
 
     var body: some View {
         SkyScreen {
@@ -35,7 +32,10 @@ struct ClockView: View {
                         GlassPanel {
                             VStack(alignment: .leading, spacing: 18) {
                                 Text("Speak the time every").font(.subheadline)
-                                Picker("Speak the time every", selection: $session.clockMinutes) {
+                                Picker(
+                                    "Speak the time every",
+                                    selection: Binding(get: { clock.minutes }, set: clock.select)
+                                ) {
                                     ForEach(IntervalScheduler.clockMinutes, id: \.self) { minutes in
                                         Text("\(minutes) min").tag(minutes)
                                     }
@@ -43,11 +43,13 @@ struct ClockView: View {
                                 }.pickerStyle(.segmented)
                                 HStack {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        if let next = session.nextClock {
+                                        if let next = clock.next {
                                             Text("Next at \(next.formatted(date: .omitted, time: .shortened))")
                                             Text(
                                                 "in \(max(1, Int(ceil(next.timeIntervalSince(context.date) / 60)))) min"
                                             ).font(.caption)
+                                        } else if clock.minutes > 0 {
+                                            Text("Preparing announcements…")
                                         } else {
                                             Text("Speaking is off")
                                             Text("Tap the time to hear it").font(.caption)
@@ -62,13 +64,13 @@ struct ClockView: View {
                                     }.labelStyle(.iconOnly).buttonStyle(.borderedProminent).buttonBorderShape(.circle)
                                         .controlSize(.large)
                                 }
-                                Text("Keep the app open for interval speech.")
-                                    .font(.footnote)
-                                #if DEBUG
-                                    if session.clockMinutes > 0 {
-                                        Button("Test background speech") { showingSpeechTest = true }
-                                    }
-                                #endif
+                                if clock.minutes > 0 {
+                                    Text(
+                                        clock.hasActivity
+                                            ? "Background speech is on. Choose Off or stop from the Live Activity."
+                                            : "Live Activity unavailable. Keep the app open for announcements."
+                                    ).font(.footnote)
+                                }
                             }
                         }
                     }.padding(20).frame(maxWidth: 540).frame(maxWidth: .infinity)
@@ -76,12 +78,6 @@ struct ClockView: View {
             }
         }
         .sheet(isPresented: $showingAbout) { AboutView() }
-        #if DEBUG
-            .sheet(isPresented: $showingSpeechTest) {
-                BackgroundSpeechSpikeView(session: session, minutes: session.clockMinutes, count: 3)
-            }
-        #endif
-        .onChange(of: session.clockMinutes) { _, _ in session.updateClock(active: phase == .active) }
     }
 
     private func speak() {
@@ -95,8 +91,8 @@ struct ClockView: View {
     }
 
     private func progress(at date: Date) -> Double {
-        guard let next = session.nextClock, session.clockMinutes > 0 else { return 0 }
-        return 1 - next.timeIntervalSince(date) / Double(session.clockMinutes * 60)
+        guard let next = clock.next, clock.minutes > 0 else { return 0 }
+        return 1 - next.timeIntervalSince(date) / Double(clock.minutes * 60)
     }
 }
 
@@ -107,7 +103,7 @@ struct AboutView: View {
             Form {
                 Section("How it speaks") {
                     Text(
-                        "Clock, Alarm and Timer can each say their time aloud. Clock and Timer interval speech currently requires the app to remain open."
+                        "Choose an interval in Clock to hear the time. With a Live Activity, Clock can speak while locked. Quitting the app stops announcements. Keep the app open for Timer interval speech."
                     )
                     Text("System alarms use a recording of their scheduled time and label. Open the app to snooze.")
                     Text(

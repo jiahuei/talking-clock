@@ -6,12 +6,12 @@ This repository contains the iOS app and a [static web app](#web-app).
 
 A native SwiftUI talking clock for iPhone and iPad on **iOS 26+**, with **Clock**, **Alarm**, and **Timer** tools and the Halo Ramp sky-and-ring design.
 
-- **Clock** speaks the time on demand or every 1, 5, 15, or 30 minutes while the app is open.
+- **Clock** speaks the time on demand or every 1, 5, 15, or 30 minutes. Choose an interval to start or **Off** to stop.
 - Alarm: one-time or weekly repeats, spoken time and label, previews, confirmed deletion, and 2–15 minute snoozes shown under their parent.
 - Timer: presets or a custom 1-second to 23:59:59 duration, pause/resume/reset, foreground remaining-time speech, and an AlarmKit final alert with a countdown Live Activity.
 - Local persistence and recoverable alarm scheduling; no account, analytics, purchases, or runtime network dependency.
 
-In a Debug build, choose an interval on Clock and tap **Test background speech** to [try a short test on an iPhone](QUICKSTART.md#test-background-speech-on-an-iphone). Release builds still require the foreground for interval speech. Locked-screen delivery and selectable ringing cadence need physical-device verification. See [delivery status and remaining gates](docs/delivery-investigation.md) for details and the native Mac work tracked under #7.
+Clock uses a Live Activity for background speech in Debug and Release. It shows the next time and a Stop button. If the activity is unavailable, keep the app open. [Locked iPhone testing](QUICKSTART.md#test-background-speech-on-an-iphone) is still pending and is required before publication. See [delivery status](docs/delivery-investigation.md) for alarm replay limits and native Mac work.
 
 Open `ios/TalkingClock.xcodeproj` in **Xcode 26+**, select the shared `TalkingClock` scheme, and run. See [QUICKSTART.md](QUICKSTART.md) for signing, tests, and device checks.
 

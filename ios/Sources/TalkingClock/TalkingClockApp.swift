@@ -1,5 +1,6 @@
 import AlarmCore
 import AlarmKit
+import Combine
 import SwiftUI
 
 @main
@@ -13,15 +14,19 @@ struct TalkingClockApp: App {
     init() {
         let audio = AlarmAudio()
         self.audio = audio
-        _session = State(initialValue: AnnouncementSession(audio: audio))
         #if DEBUG && targetEnvironment(simulator)
             if let scenario = ProcessInfo.processInfo.environment["SCREENSHOT_SCENARIO"] {
-                let fixtures = ScreenshotFixtures(ringing: scenario == "ringing")
+                let fixtures = ScreenshotFixtures(scenario: scenario)
+                _session = State(initialValue: AnnouncementSession(audio: audio, playback: fixtures))
                 _store = State(initialValue: AlarmStore(scheduler: fixtures, repository: fixtures))
                 _timer = State(initialValue: TimerStore(scheduler: fixtures, defaults: fixtures.defaults))
                 return
             }
         #endif
+        let playback = SystemClockPlayback(audio: audio)
+        let session = AnnouncementSession(audio: audio, playback: playback)
+        playback.observeSession(session.clock)
+        _session = State(initialValue: session)
         _timer = State(initialValue: TimerStore(scheduler: SystemTimerScheduler(audio: audio)))
         let directory = URL.applicationSupportDirectory.appendingPathComponent("TalkingClock", isDirectory: true)
         _store = State(
@@ -30,20 +35,8 @@ struct TalkingClockApp: App {
                 repository: FileAlarmRepository(url: directory.appendingPathComponent("alarms.json"))))
     }
 
-    @ViewBuilder private var rootView: some View {
-        #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-BackgroundSpeechSpike") {
-                BackgroundSpeechSpikeView(session: session, minutes: 5, count: 14)
-            } else {
-                productionView
-            }
-        #else
-            productionView
-        #endif
-    }
-
     var body: some Scene {
-        WindowGroup { rootView }
+        WindowGroup { productionView }
     }
 
     private var productionView: some View {
@@ -62,11 +55,17 @@ struct TalkingClockApp: App {
                     store.refresh()
                     timer.refresh()
                 } else if audio.isSpeaking {
-                    // Stopping an idle player would also deactivate the Debug test's shared audio session.
                     audio.stop()
                 }
-                session.updateClock(active: phase == .active)
+                session.clock.setForeground(phase == .active)
                 session.updateTimer(deadline: timer.countdown.deadline, active: phase == .active)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) {
+                _ in
+                // Re-render queued local times after a clock or time zone change.
+                if session.clock.minutes > 0 && (scenePhase == .active || session.clock.hasActivity) {
+                    session.clock.select(session.clock.minutes)
+                }
             }
     }
 }

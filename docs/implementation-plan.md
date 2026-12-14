@@ -9,7 +9,7 @@ The rewrite addresses these findings:
 | Finding | Consequence | Decision |
 | --- | --- | --- |
 | `NotificationService` assigns `.default` to notification sound | Notification text is not spoken audio | Generate a speech sound before scheduling |
-| Timer drives announcements; audio background mode is declared | Suspension is not a dependable alarm trigger | AlarmKit for alarms and timer completion; prototype a user-started continuous speech programme before production background intervals |
+| Timer drives announcements; audio background mode is declared | Suspension is not a dependable alarm trigger | AlarmKit for alarms and timer completion. Queue spoken Clock clips in an audio session started by the user |
 | Notifications are a rolling batch of 60 | Delivery ends unless the app replenishes the batch | Native weekly recurrence |
 | Every settings change removes all pending notifications | A new alarm implementation would risk unrelated cancellations | Cancel only owned alarm IDs |
 | Settings decoding silently falls back | Corruption can hide user state | Explicit storage errors |
@@ -20,7 +20,7 @@ The rewrite addresses these findings:
 
 `AlarmCore` owns validated records, weekday selection, next-occurrence calculations, storage, and a store tested through a scheduler protocol. The SwiftUI app owns presentation and AlarmKit/AVFoundation adapters. Persist desired state before system mutation and reconcile observed system state; surface failures instead of pretending that disk and system scheduling are one transaction.
 
-AlarmKit on iOS 26 is the minimum target because this product needs real alarms while suspended or terminated. Use a custom PCM chime and speech clip in `Library/Sounds`; no runtime speech callback is required at alarm delivery. A preview uses the same generated clip. Clock and Timer share the natural-English phrase engine and foreground interval scheduler. Background speech remains behind the device spike decision gate.
+AlarmKit on iOS 26 is the minimum target because this product needs real alarms while suspended or terminated. Use a custom PCM chime and speech clip in `Library/Sounds`; no runtime speech callback is required at alarm delivery. A preview uses the same generated clip. Clock and Timer share the natural-English phrase engine and interval calculations. Clock schedules a rolling queue of spoken times and shows a Live Activity while background speech is active. Timer interval speech still runs in the foreground.
 
 Snooze is a separate fixed-date alarm initiated in the app. The system alert offers an Open action to reach controls. Timer countdowns include the required Live Activity widget extension.
 
@@ -32,7 +32,7 @@ Follow the [Halo Ramp reference](design/halo-ramp-reference.html): Clock / Alarm
 
 1. Establish the three-tool specification and consolidate the native Mac workstream into #7.
 2. Implement shared phrases, interval boundaries, timer state, 2–15 minute snooze migration and failure-path tests.
-3. Run the physical-device background speech spike and record the decision before implementing a production background session or its Live Activity.
+3. Implement user-started Clock speech with a Live Activity in Debug and Release. Verify locked playback on an iPhone before publishing.
 4. Implement the Halo Ramp screens, snoozed sub-rows, confirmations, About and custom timer picker.
 5. Implement AlarmKit countdown completion and the required widget extension. Verify spoken final alerts and ringing-loop duration on hardware.
 6. Build the native Mac adapter and desktop target only after establishing its separate lifecycle/delivery contract.

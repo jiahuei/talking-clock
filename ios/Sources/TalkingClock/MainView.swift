@@ -66,11 +66,18 @@ struct MainView: View {
         }
         .alert(
             "Speech needs attention",
-            isPresented: Binding(get: { session.errorMessage != nil }, set: { if !$0 { session.errorMessage = nil } })
+            isPresented: Binding(
+                get: { session.errorMessage != nil || session.clock.errorMessage != nil },
+                set: {
+                    if !$0 {
+                        session.errorMessage = nil
+                        session.clock.errorMessage = nil
+                    }
+                })
         ) {
             Button("OK") { session.errorMessage = nil }
         } message: {
-            Text(session.errorMessage ?? "")
+            Text(session.errorMessage ?? session.clock.errorMessage ?? "")
         }
         .task {
             for await state in AlarmManager.shared.authorizationUpdates {

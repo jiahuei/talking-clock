@@ -26,14 +26,22 @@ import XCTest
         XCTAssertFalse(intervals["1 hour"].exists)
         intervals["1 min"].tap()
         capture("clock-minute", showing: app.staticTexts["in 1 min"])
-        app.buttons["Test background speech"].tap()
-        capture("background-test", showing: app.buttons["Start test"])
-        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["Background speech is on. Choose Off or stop from the Live Activity."].exists)
         intervals["Off"].tap()
+        XCTAssertTrue(app.staticTexts["Speaking is off"].waitForExistence(timeout: 5))
         app.buttons["About"].tap()
         capture("about", showing: app.navigationBars["About"])
         app.buttons["Privacy Policy"].tap()
         capture("privacy", showing: app.navigationBars["Privacy Policy"])
+    }
+
+    /// Ensures Clock explains the foreground limitation when a Live Activity can't start.
+    func testClockWithoutLiveActivity() {
+        let app = launch(scenario: "foreground")
+        app.segmentedControls.firstMatch.buttons["1 min"].tap()
+        capture(
+            "clock-foreground",
+            showing: app.staticTexts["Live Activity unavailable. Keep the app open for announcements."])
     }
 
     /// Covers the empty list, both ends of the alarm editor, and the saved alarm's delete confirmation.
