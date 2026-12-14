@@ -19,16 +19,26 @@ import XCTest
         XCTAssertTrue(ready, "Missing screen: \(name)")
     }
 
+    private func selectInterval(_ button: XCUIElement) {
+        button.tap()
+        // On a busy simulator a synthesized tap can leave the previous segment selected.
+        // A second tap is safe only for this explicit, idempotent choice.
+        if !button.wait(for: \.isSelected, toEqual: true, timeout: 2) {
+            button.tap()
+            XCTAssertTrue(button.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        }
+    }
+
     /// Checks the Clock picker and follows the About sheet to the in-app privacy policy.
     func testClockScreens() {
         let app = launch()
         capture("clock", showing: app.staticTexts["Speaking is off"])
         let intervals = app.segmentedControls.firstMatch.buttons
         XCTAssertFalse(intervals["1 hour"].exists)
-        intervals["1 min"].tap()
+        selectInterval(intervals["1 min"])
         capture("clock-minute", showing: app.staticTexts["in 1 min"])
         XCTAssertTrue(app.staticTexts["Background speech is on. Choose Off or stop from the Live Activity."].exists)
-        intervals["Off"].tap()
+        selectInterval(intervals["Off"])
         XCTAssertTrue(app.staticTexts["Speaking is off"].waitForExistence(timeout: 5))
         app.buttons["About"].tap()
         capture("about", showing: app.navigationBars["About"])
@@ -40,7 +50,7 @@ import XCTest
     func testClockWithoutLiveActivity() {
         let app = launch(scenario: "foreground")
         XCTAssertTrue(app.staticTexts["Speaking is off"].waitForExistence(timeout: 10))
-        app.segmentedControls.firstMatch.buttons["1 min"].tap()
+        selectInterval(app.segmentedControls.firstMatch.buttons["1 min"])
         capture("clock-foreground", showing: app.staticTexts["in 1 min"])
         XCTAssertTrue(app.staticTexts["Live Activity unavailable. Keep the app open for announcements."].exists)
     }

@@ -32,15 +32,7 @@ struct ClockView: View {
                         GlassPanel {
                             VStack(alignment: .leading, spacing: 18) {
                                 Text("Speak the time every").font(.subheadline)
-                                Picker(
-                                    "Speak the time every",
-                                    selection: Binding(get: { clock.minutes }, set: clock.select)
-                                ) {
-                                    ForEach(IntervalScheduler.clockMinutes, id: \.self) { minutes in
-                                        Text("\(minutes) min").tag(minutes)
-                                    }
-                                    Text("Off").tag(0)
-                                }.pickerStyle(.segmented)
+                                ClockIntervalPicker(clock: clock)
                                 HStack {
                                     VStack(alignment: .leading, spacing: 4) {
                                         if let next = clock.next {
@@ -93,6 +85,20 @@ struct ClockView: View {
     private func progress(at date: Date) -> Double {
         guard let next = clock.next, clock.minutes > 0 else { return 0 }
         return 1 - next.timeIntervalSince(date) / Double(clock.minutes * 60)
+    }
+}
+
+// Keep the segmented control's binding stable while the timeline redraws every second.
+private struct ClockIntervalPicker: View {
+    let clock: ClockAnnouncements
+
+    var body: some View {
+        Picker("Speak the time every", selection: Binding(get: { clock.minutes }, set: clock.select)) {
+            ForEach(IntervalScheduler.clockMinutes, id: \.self) { minutes in
+                Text("\(minutes) min").tag(minutes)
+            }
+            Text("Off").tag(0)
+        }.pickerStyle(.segmented)
     }
 }
 
