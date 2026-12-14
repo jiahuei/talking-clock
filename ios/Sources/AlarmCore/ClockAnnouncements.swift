@@ -98,14 +98,16 @@ import Observation
             try await waitUntil(clip.date)
             try Task.checkCancellation()
             let end = clip.date.addingTimeInterval(clip.duration)
-            if now() < end {
-                try playback.setDucking(true)
+            let playing = now() < end
+            if playing { try playback.setDucking(true) }
+            queue.removeAll { $0.date <= now() }
+            await showNext(queue.first?.date)
+            if playing {
+                try Task.checkCancellation()
                 try await waitUntil(end)
                 try Task.checkCancellation()
                 try playback.setDucking(false)
             }
-            queue.removeAll { $0.date <= now() }
-            await showNext(queue.first?.date)
         }
     }
 

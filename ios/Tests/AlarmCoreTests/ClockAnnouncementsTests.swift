@@ -64,6 +64,27 @@ import XCTest
         XCTAssertEqual(playback.starts, 1)
     }
 
+    /// Ensures the app and Live Activity show the next minute while the current clip plays.
+    func testNextTimeDuringSpeech() async {
+        let speaking = expectation(description: "First clip playing")
+        var now = start
+        let clock = ClockAnnouncements(
+            playback: playback, now: { now },
+            waitUntil: { date in
+                if date > self.start.addingTimeInterval(60) {
+                    speaking.fulfill()
+                    try await Task.sleep(for: .seconds(10))
+                }
+                now = date
+            })
+        clock.select(1)
+        await fulfillment(of: [speaking], timeout: 2)
+        XCTAssertEqual(playback.ducking, [true])
+        XCTAssertEqual(clock.next, start.addingTimeInterval(120))
+        XCTAssertEqual(playback.displayed.last, clock.next)
+        clock.select(0)
+    }
+
     /// Ensures an interval change clears old clips and reuses the existing Live Activity.
     func testReplaceIntervalAndInterrupt() async {
         var ready = expectation(description: "Initial queue")

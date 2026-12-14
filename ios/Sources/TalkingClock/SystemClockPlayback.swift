@@ -88,6 +88,12 @@ import Foundation
         let library = try FileManager.default.url(
             for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
         let file = try AVAudioFile(forReading: library.appendingPathComponent("Sounds").appendingPathComponent(name))
+        return try enqueue(file, at: date)
+    }
+
+    // The async scheduleFile overload waits for completion. Enqueue synchronously
+    // so the player can start and accept more clips before the first one finishes.
+    private func enqueue(_ file: AVAudioFile, at date: Date) throws -> TimeInterval? {
         let format = file.processingFormat
         if origin == nil {
             try audio.startClock()
