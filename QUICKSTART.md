@@ -15,7 +15,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 2. Save a test alarm a minute ahead. Preview its sound and try snoozing, cancelling the snooze and deleting the alarm. After a reload, enable sound when prompted. Missed one-time alarms are retired when the page reopens.
 3. Try a custom timer of 35 seconds with announcements every 30 seconds. Check pause, resume, the remaining-time announcement and the final alert. Keep one tab active throughout. The browser cannot deliver a system alarm when the page closes.
 
-The site bundles the Latin variable fonts from [Newsreader](https://fontsource.org/fonts/newsreader) and [Geist](https://fontsource.org/fonts/geist) via Fontsource 5.3.1. Their SIL Open Font Licenses are in `web/fonts/`.
+The site bundles the Latin variable fonts from [Newsreader](https://fontsource.org/fonts/newsreader) and [Geist](https://fontsource.org/fonts/geist) via Fontsource 5.3.1. Their SIL Open Font Licenses are in `web/fonts/`. The iOS app bundles the same files, converted to TrueType for `UIAppFonts`, with the licenses in `ios/Sources/TalkingClock/Fonts/`.
 
 ### Publishing
 

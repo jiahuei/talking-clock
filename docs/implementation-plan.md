@@ -26,7 +26,7 @@ Snooze is a separate fixed-date alarm initiated in the app. The system alert off
 
 ## Visual direction
 
-Follow the [Halo Ramp reference](design/halo-ramp-reference.html): Clock / Alarm / Timer, serif ring times, floating controls, and continuously blended OKLCH skies. Use the permitted New York/SF system font alternatives. About opens as a sheet from Clock's info button. Text, accent and panel tokens switch atomically at luminance thresholds; only sky colors ease.
+Follow the [Halo Ramp reference](design/halo-ramp-reference.html): Clock / Alarm / Timer, serif ring times, floating controls, and continuously blended OKLCH skies. Bundle the Newsreader and Geist variable fonts and set the reference weights and optical sizes through their axes. About opens as a sheet from Clock's info button. Text, accent and panel tokens switch atomically at luminance thresholds; only sky colors ease.
 
 ## Milestones
 

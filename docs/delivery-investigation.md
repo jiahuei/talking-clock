@@ -14,7 +14,7 @@ Clock background speech is enabled in Debug and Release. Physical-device validat
 ## Implemented
 
 - Shared English clock, alarm-label and remaining-duration phrases; calendar-aligned clock boundaries and remaining-time timer multiples.
-- Clock, Alarm and Timer screens, About sheet, natural time displays, and the reference's OKLCH sky and contrast tokens. Uses the reference's permitted New York/SF system font substitutes.
+- Clock, Alarm and Timer screens, About sheet, natural time displays, and the reference's OKLCH sky and contrast tokens. Uses the bundled Newsreader and Geist variable fonts at the reference's weights and optical sizes.
 - Clock starts off. Choosing 1, 5, 15 or 30 minutes creates a session. A Live Activity displays the next local time and a Stop button. If the activity cannot start, Clock shows a foreground-only message and clears queued speech when the app becomes inactive. Timer interval speech remains foreground-only.
 - AlarmKit timer completion with a prepared "Time's up" sound, countdown widget and Stop control. Pause, resume and reset operate on the system timer before updating the local presentation. A stable dedicated timer identifier makes Reset possible after UI-state loss.
 - Snooze migration from document version 1 to 2, including pending journal snapshots. Values valid under the old 1–30 contract clamp to 2–15; corrupt values are rejected and preserved. Editing an enabled parent leaves its already scheduled snooze intact.
