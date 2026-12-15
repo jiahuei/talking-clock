@@ -64,7 +64,7 @@ struct ClockView: View {
                 }
             }
         }
-        .sheet(isPresented: $showingAbout) { AboutView().haloSystemSheet() }
+        .sheet(isPresented: $showingAbout) { AboutView(audio: audio).haloSystemSheet() }
     }
 
     private var speakButton: some View {
@@ -116,6 +116,7 @@ private struct SpeakButtonStyle: ButtonStyle {
 }
 
 struct AboutView: View {
+    let audio: AlarmAudio
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
@@ -141,6 +142,14 @@ struct AboutView: View {
                     }
                     Link("Support", destination: URL(string: "https://github.com/jiahuei/talking-clock/issues")!)
                 }
+                #if DEBUG
+                    // Debug builds only, and kept out of the simulator screenshots.
+                    if ProcessInfo.processInfo.environment["SCREENSHOT_SCENARIO"] == nil {
+                        Section("Debug") {
+                            NavigationLink("Alarm sound test") { AlarmSoundTestView(audio: audio) }
+                        }
+                    }
+                #endif
             }.navigationTitle("About")
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }.presentationDetents([.large])

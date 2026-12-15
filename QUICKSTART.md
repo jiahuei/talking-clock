@@ -44,6 +44,16 @@ The app uses an English voice. With speech off, it uses the system alarm sound. 
 
 Use the same controls for the [hour-long iPhone check](docs/delivery-investigation.md#verify-clock-speech-before-publication) before publishing. No launch arguments or special test mode are needed.
 
+## Test alarm sound playback on an iPhone
+
+Apple doesn't document how long a custom AlarmKit sound can be or whether it repeats. Debug builds include a test that answers this on a device.
+
+1. Install a Debug build on an iPhone and allow alarms. Set the alarm volume.
+2. Open **Clock**, tap the info button and choose **Alarm sound test**. It doesn't appear in Release builds.
+3. Choose a test, lock the iPhone and start a stopwatch when it rings. Each clip plays the chime, then says how far into the clip it is. Test D uses the system sound for comparison.
+4. Don't press **Stop** until the sound ends or 5 minutes pass. Note the last mark heard, whether "Start" played again, how long the sound lasted and whether the alarm stayed on screen.
+5. Run each test and record the results with the iPhone model, iOS version and build in the PR. **Cancel test alarms** removes any that haven't rung.
+
 ## Automated checks
 
 From the repository root:

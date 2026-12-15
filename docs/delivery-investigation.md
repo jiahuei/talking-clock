@@ -36,7 +36,7 @@ Record the device, OS, build, expected and actual times, missed or repeated spee
 ## Outstanding acceptance gates
 
 - Complete the locked iPhone checks above. Timer background announcements remain outstanding. A notification fallback requires a separate product decision.
-- Verify actual AlarmKit sound duration and replay behavior for 30/60/120-second cadence on supported OS versions. Until then, the app retains a bounded tune-plus-phrase clip and does not expose a cadence setting it cannot honor.
+- Verify actual AlarmKit sound duration and replay behavior for 30/60/120-second cadence on supported OS versions with the [alarm sound test](../QUICKSTART.md#test-alarm-sound-playback-on-an-iphone). AlarmKit has no ringing-interval setting and runs app code only when a button is tapped, so the cadence must live in the sound file. Developers report that custom sounds play once without repeating and recommend files under 30 seconds. Until a device result exists, the app retains a bounded tune-plus-phrase clip and does not expose a cadence setting it cannot honor.
 - Compare native screenshots at 07:00, 12:00, 18:50 and 23:00 in both appearances. Validate accessibility sizes, VoiceOver focus, Reduce Motion, iPad, landscape and 12/24-hour settings.
 - Validate the final timer alert and its sound after suspension, force-quit, restart/unlock, and system cancellation. Validate external pause/resume reconciliation from AlarmKit Live Activity timing, including devices where Live Activities are disabled or their timing is temporarily unavailable.
 - Publish the privacy-policy URL and link it from About before App Review.
