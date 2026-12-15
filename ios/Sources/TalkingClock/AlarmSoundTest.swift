@@ -1,5 +1,6 @@
 #if DEBUG
     import AVFoundation
+    import ActivityKit
     import AlarmCore
     import AlarmKit
     import SwiftUI
