@@ -3,6 +3,7 @@
     import ActivityKit
     import AlarmCore
     import AlarmKit
+    import AppIntents
     import SwiftUI
 
     /// A device test of how AlarmKit plays a long custom sound, which Apple does not document.
@@ -53,10 +54,41 @@
         var errorDescription: String? { "The test clip could not be assembled." }
     }
 
+    /// Test E: one alarm built from three system alarms a minute apart. Stop on any link should end them all.
+    enum AlarmChainProbe {
+        struct Link {
+            let id: UUID
+            let text: String
+        }
+
+        static let links = [
+            Link(id: UUID(uuidString: "5E57A1A0-0000-4000-8000-0000000000E1")!, text: "Test E. Link one of three."),
+            Link(id: UUID(uuidString: "5E57A1A0-0000-4000-8000-0000000000E2")!, text: "Test E. Link two of three."),
+            Link(id: UUID(uuidString: "5E57A1A0-0000-4000-8000-0000000000E3")!, text: "Test E. Link three of three."),
+        ]
+        /// When the Stop intent last ran, so the tester can see whether app code ran at all.
+        static let stopRanKey = "AlarmChainProbe.stopRan"
+    }
+
+    /// Runs in the app's process when Stop is tapped on any chain link.
+    struct StopAlarmChainIntent: LiveActivityIntent {
+        static var title: LocalizedStringResource = "Stop alarm chain test"
+        func perform() async throws -> some IntentResult {
+            for link in AlarmChainProbe.links {
+                // cancel(id:) is reported not to silence an alerting alarm, so stop it too.
+                try? AlarmManager.shared.stop(id: link.id)
+                try? AlarmManager.shared.cancel(id: link.id)
+            }
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: AlarmChainProbe.stopRanKey)
+            return .result()
+        }
+    }
+
     struct AlarmSoundTestView: View {
         let audio: AlarmAudio
         @State private var status: String?
         @State private var busy = false
+        @AppStorage(AlarmChainProbe.stopRanKey) private var stopRan: Double = 0
 
         var body: some View {
             Form {
@@ -81,6 +113,28 @@
                     }
                 }.disabled(busy)
                 Section {
+                    Button {
+                        Task { await scheduleChain() }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Test E: three alarms a minute apart")
+                            Text("Stop on any link should silence the rest.").font(.footnote).foregroundStyle(
+                                .secondary)
+                        }
+                    }.disabled(busy)
+                    Text(
+                        stopRan > 0
+                            ? "Stop code last ran at \(Date(timeIntervalSince1970: stopRan).formatted(date: .omitted, time: .standard))."
+                            : "Stop code hasn't run yet."
+                    )
+                } header: {
+                    Text("Chain test")
+                } footer: {
+                    Text(
+                        "Run it twice. First, leave link one on screen until link two rings, then tap Stop once. Second, force-quit Talking Clock after scheduling, then tap Stop on link one. Each time, wait for link three."
+                    )
+                }
+                Section {
                     if busy { ProgressView("Preparing the clip…") }
                     if let status { Text(status) }
                     Button("Cancel test alarms", role: .destructive) { cancelAll() }
@@ -90,6 +144,9 @@
                     Text("The last mark heard, and whether \"Start\" played again")
                     Text("How long the sound lasted, and whether the alarm stayed on screen after it stopped")
                     Text("Whether you heard the spoken clip or the default sound")
+                    Text(
+                        "Test E: what happened when link two rang over link one, whether one Stop silenced the later links, and the time Stop code last ran"
+                    )
                 }
             }.navigationTitle("Alarm sound test")
         }
@@ -98,24 +155,11 @@
             busy = true
             defer { busy = false }
             do {
-                let state = try await AlarmManager.shared.requestAuthorization()
-                guard state == .authorized else { throw AlarmFailure.permissionDenied }
+                try await authorize()
                 let sound: AlertConfiguration.AlertSound
                 if probe.length == nil { sound = .default } else { sound = .named(try await clip(for: probe)) }
                 let date = Date().addingTimeInterval(60)
-                let alert = AlarmPresentation.Alert(
-                    title: LocalizedStringResource(stringLiteral: probe.title),
-                    stopButton: AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.fill"),
-                    secondaryButton: AlarmButton(text: "Open", textColor: .white, systemImageName: "arrow.up.right"),
-                    secondaryButtonBehavior: .custom
-                )
-                let attributes = AlarmAttributes(
-                    presentation: AlarmPresentation(alert: alert), metadata: ClockAlarmMetadata(),
-                    tintColor: Color.orange)
-                let configuration = AlarmManager.AlarmConfiguration<ClockAlarmMetadata>.alarm(
-                    schedule: .fixed(date), attributes: attributes, secondaryIntent: OpenClockIntent(), sound: sound)
-                try? AlarmManager.shared.cancel(id: probe.id)
-                _ = try await AlarmManager.shared.schedule(id: probe.id, configuration: configuration)
+                try await scheduleAlarm(id: probe.id, title: probe.title, at: date, sound: sound, stopIntent: nil)
                 status =
                     "\(probe.title) rings at \(date.formatted(date: .omitted, time: .standard)). Lock your iPhone now."
             } catch {
@@ -123,8 +167,54 @@
             }
         }
 
+        private func scheduleChain() async {
+            busy = true
+            defer { busy = false }
+            do {
+                try await authorize()
+                let start = Date().addingTimeInterval(60)
+                for (index, link) in AlarmChainProbe.links.enumerated() {
+                    let sound = AlertConfiguration.AlertSound.named(try await audio.sound(text: link.text))
+                    try await scheduleAlarm(
+                        id: link.id, title: "Test E: link \(index + 1) of 3",
+                        at: start.addingTimeInterval(Double(index) * 60), sound: sound,
+                        stopIntent: StopAlarmChainIntent())
+                }
+                status =
+                    "Test E rings at \(start.formatted(date: .omitted, time: .standard)), then twice more a minute apart. Lock your iPhone now."
+            } catch {
+                for link in AlarmChainProbe.links { try? AlarmManager.shared.cancel(id: link.id) }
+                status = error.localizedDescription
+            }
+        }
+
+        private func authorize() async throws {
+            let state = try await AlarmManager.shared.requestAuthorization()
+            guard state == .authorized else { throw AlarmFailure.permissionDenied }
+        }
+
+        private func scheduleAlarm(
+            id: UUID, title: String, at date: Date, sound: AlertConfiguration.AlertSound,
+            stopIntent: (any LiveActivityIntent)?
+        ) async throws {
+            let alert = AlarmPresentation.Alert(
+                title: LocalizedStringResource(stringLiteral: title),
+                stopButton: AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.fill"),
+                secondaryButton: AlarmButton(text: "Open", textColor: .white, systemImageName: "arrow.up.right"),
+                secondaryButtonBehavior: .custom
+            )
+            let attributes = AlarmAttributes(
+                presentation: AlarmPresentation(alert: alert), metadata: ClockAlarmMetadata(), tintColor: Color.orange)
+            let configuration = AlarmManager.AlarmConfiguration<ClockAlarmMetadata>.alarm(
+                schedule: .fixed(date), attributes: attributes, stopIntent: stopIntent,
+                secondaryIntent: OpenClockIntent(), sound: sound)
+            try? AlarmManager.shared.cancel(id: id)
+            _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
+        }
+
         private func cancelAll() {
-            for probe in AlarmSoundProbe.all { try? AlarmManager.shared.cancel(id: probe.id) }
+            let ids = AlarmSoundProbe.all.map(\.id) + AlarmChainProbe.links.map(\.id)
+            for id in ids { try? AlarmManager.shared.cancel(id: id) }
             status = "Test alarms cancelled."
         }
 

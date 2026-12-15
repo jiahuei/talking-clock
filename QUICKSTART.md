@@ -52,7 +52,8 @@ Apple doesn't document how long a custom AlarmKit sound can be or whether it rep
 2. Open **Clock**, tap the info button and choose **Alarm sound test**. It doesn't appear in Release builds.
 3. Choose a test, lock the iPhone and start a stopwatch when it rings. Each clip plays the chime, then says how far into the clip it is. Test D uses the system sound for comparison.
 4. Don't press **Stop** until the sound ends or 5 minutes pass. Note the last mark heard, whether "Start" played again, how long the sound lasted and whether the alarm stayed on screen.
-5. Run each test and record the results with the iPhone model, iOS version and build in the PR. **Cancel test alarms** removes any that haven't rung.
+5. **Test E** schedules three alarms a minute apart. Their **Stop** runs app code that should silence the other links, and the screen shows when that code last ran. Run it twice. First, leave link one on screen until link two rings, then tap **Stop** once. Second, force-quit Talking Clock after scheduling, then tap **Stop** on link one. Each time, wait for link three.
+6. Run each test and record the results with the iPhone model, iOS version and build in the PR. **Cancel test alarms** removes any that haven't rung.
 
 ## Automated checks
 
