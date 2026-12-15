@@ -1,0 +1,5 @@
+# actionlint 1.7.12 predates GitHub's hosted `xcode-27` runner label
+# (https://github.com/actions/runner-images/issues/15397), so declare it here.
+self-hosted-runner:
+  labels:
+    - xcode-27
