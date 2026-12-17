@@ -233,9 +233,27 @@ Do not format unrelated files merely to make a repository-wide check pass. Do no
   - depends on subtle assumptions, ordering requirements, external behaviour, or non-obvious invariants;
   - is sufficiently complex that its intent or correctness would otherwise be difficult to verify.
 
-- Comments should explain **why** the implementation exists, what constraint or decision led to it, and — when useful — what could go wrong if it is changed.
+- In general, state the problem or purpose first. Then briefly explain what must be done or how the solution resolves the issue. State the consequence of the problem or of violating the requirement. Use only as many sentences as needed to explain these points clearly.
+- When wrapping comments, prefer line breaks at punctuation, such as sentence endings or commas. Keep related phrases together rather than filling each line to the maximum width. Respect the project's line-length limit.
 - Do not add comments that simply restate the code, narrate each operation, or compensate for unnecessarily complicated implementation.
 - Keep comments accurate when modifying the associated code. Remove comments that are obsolete, misleading, or no longer useful.
+
+For example, "credential version" makes the reader infer which value matters and why. Name `refresh_counter` and explain the race and its consequence.
+
+Unclear:
+
+```python
+# Keep the credential version that was authenticated under the account lock.
+# Reloading it after commit could turn an old password into a new valid session.
+```
+
+Clearer:
+
+```python
+# Guards against a login racing with a concurrent password reset.
+# The session must retain the `refresh_counter` value read when its password was verified.
+# Otherwise it may allow a session authenticated with the old password to survive the reset.
+```
 
 ### Swift and iOS Conventions
 
@@ -261,7 +279,7 @@ Before working on the app or its domain code, read and follow `docs/SPEC.md` and
 
 - Use AlarmKit for system alarms. An in-process timer or local notification is not an equivalent alarm.
 - Prepare spoken audio before scheduling. App code is not guaranteed to execute when a background alarm rings.
-- Do not keep the app alive with silent audio, force system volume, request unrelated permissions, or promise critical alerts.
+- Use background audio only for an explicitly user-started Clock or Timer announcement session. Show the active session in a Live Activity and stop it when the user stops it or the timer ends. Do not play silent audio to keep the app alive. Record the physical-device checks in issue #7 before publishing. Do not force system volume, request unrelated permissions, or promise critical alerts.
 - An alarm is enabled only after successful scheduling. Keep failed edits recoverable; never silently replace a working alarm with an unscheduled one.
 - Use calendar arithmetic for wall-clock alarms, inject dates/calendars in domain tests, and cover DST and week rollover.
 - Keep alarm identifiers stable, preserve repeat schedules when snoozing, and reconcile persisted records with the system.

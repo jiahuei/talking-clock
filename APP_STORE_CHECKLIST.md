@@ -8,7 +8,7 @@ Follow the [App Store publishing guide](docs/app-store-publishing.md) for detail
 
 - [ ] Install a compatible released Xcode 26+ and an iOS 26+ simulator runtime; complete first launch and verify the selected Xcode, Swift, and SDK versions using [Mac toolchain setup](docs/app-store-publishing.md#2-install-the-mac-toolchain). Check for a `DEVELOPER_DIR` override when switching installations.
 - [ ] Clone the repository and open the root `TalkingClock.xcodeproj`, not the archived project under `v0/`, following [project setup](docs/app-store-publishing.md#4-clone-and-configure-this-project).
-- [ ] Run `swift test` and the unsigned simulator build in [local verification](docs/app-store-publishing.md#5-build-and-test-locally) on your Mac. Run the documented formatting checks and record the source commit and toolchain versions. The app scheme has no test target; use the package command.
+- [ ] Run `swift test --package-path ios` and the unsigned simulator build in [local verification](docs/app-store-publishing.md#5-build-and-test-locally) on your Mac. Run the documented formatting checks and record the source commit and toolchain versions. Review the [simulator screenshots](QUICKSTART.md#automated-checks) from the app scheme's UI tests.
 - [ ] Run the app in iPhone and iPad simulators and exercise the alarm editor, voice preview, clock, and About screen.
 
 The [recorded CI run](https://github.com/jiahuei/ios-talking-clock/actions/runs/39539682750) established an earlier build baseline. It does not complete your local setup or verify a later release candidate. Compilation and simulator testing can be completed before paid membership; publication and TestFlight require it.
@@ -20,6 +20,9 @@ The [recorded CI run](https://github.com/jiahuei/ios-talking-clock/actions/runs/
 - [ ] Verify custom spoken sounds with the app foregrounded, backgrounded, terminated, and after restart/unlock.
 - [ ] Test silent mode, Focus, permission denial/revocation, and system volume.
 - [ ] Confirm stop, snooze, repeat schedules, DST, and time-zone behavior.
+- [ ] Before publication, verify [Clock background speech on a locked iPhone](docs/delivery-investigation.md#verify-clock-speech-before-publication) for at least an hour on the release candidate. Record playback times, audio routes and Stop behavior.
+- [ ] Verify AlarmKit custom-sound duration/replay before exposing 30/60/120-second ringing cadence.
+- [ ] Verify Timer countdown Live Activity, pause/resume/reset, and spoken final alert after force-quit.
 - [ ] Test accessibility, iPad, landscape, and light/dark appearance.
 - [ ] Add final app icon and real screenshots.
 - [ ] Configure developer signing, app identifier, and App Store Connect metadata.

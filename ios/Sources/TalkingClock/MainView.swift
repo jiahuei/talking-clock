@@ -5,83 +5,51 @@ import SwiftUI
 struct MainView: View {
     @Bindable var store: AlarmStore
     let audio: AlarmAudio
+    @Bindable var session: AnnouncementSession
+    @Bindable var timer: TimerStore
     @State private var editing: AlarmRecord?
     @State private var deleting: AlarmRecord?
+    @State private var cancelling: AlarmRecord?
     @State private var authorizationDenied = AlarmManager.shared.authorizationState == .denied
+    @State private var sky = SkyModel()
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         TabView {
-            NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        Text("A gentler start.\nRight on time.")
-                            .font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                        status
-                        TimelineView(.periodic(from: .now, by: 30)) { context in nextAlarm(at: context.date) }
-                        if !store.ringing.isEmpty { ringingControls }
-                        HStack {
-                            Text("YOUR ALARMS").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                            Spacer()
-                            Text("\(store.primaryAlarms.count)").font(.caption.monospacedDigit()).foregroundStyle(
-                                .secondary)
-                        }
-                        if store.primaryAlarms.isEmpty {
-                            ContentUnavailableView {
-                                Label("Make room for morning", systemImage: "sun.horizon")
-                            } description: {
-                                Text("Set an alarm and let a familiar voice tell you the time.")
-                            } actions: {
-                                Button("Create your first alarm") { editing = AlarmRecord() }.buttonStyle(
-                                    .borderedProminent)
-                            }
-                        }
-                        ForEach(store.primaryAlarms) { alarm in alarmCard(alarm) }
-                        ForEach(store.records.filter { $0.parentID != nil }) { alarm in
-                            HStack {
-                                Label(
-                                    "Snoozed until \(alarm.fireDate?.formatted(date: .omitted, time: .shortened) ?? "")",
-                                    systemImage: "zzz")
-                                Spacer()
-                                Button("Cancel") { Task { _ = await store.delete(alarm) } }
-                            }.font(.subheadline).padding().background(
-                                .thinMaterial, in: RoundedRectangle(cornerRadius: 20))
-                        }
-                    }
-                    .frame(maxWidth: 680).padding(24).frame(maxWidth: .infinity)
-                }
-                .background(Color(.systemGroupedBackground))
-                .navigationTitle("Talking Clock").navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Add alarm", systemImage: "plus") { editing = AlarmRecord() }
-                    }
-                }
-            }
-            .tabItem { Label("Alarms", systemImage: "alarm") }
-            ClockView(audio: audio, store: store)
+            ClockView(audio: audio, session: session, sheetScheme: scheme)
                 .tabItem { Label("Clock", systemImage: "clock") }
-            settings.tabItem { Label("About", systemImage: "waveform") }
+            alarmScreen.tabItem { Label("Alarm", systemImage: "alarm") }
+            TimerView(timer: timer, session: session, sheetScheme: scheme)
+                .tabItem { Label("Timer", systemImage: "timer") }
         }
+        // Applying toolbarColorScheme to the tab bar masks the selected tint on iPhone.
+        // Match the bar to the sky while keeping the original scheme for the sheets.
+        .environment(\.colorScheme, sky.tokens.lightText ? .dark : .light)
+        .tint(sky.tokens.accentText.color)
+        .environment(sky)
+        .task(id: scheme) { await sky.follow(dark: scheme == .dark) }
         .sheet(item: $editing) { alarm in AlarmEditor(alarm: alarm, store: store, audio: audio) }
+        .fullScreenCover(isPresented: Binding(get: { !store.ringing.isEmpty }, set: { _ in })) {
+            if let alarm = store.ringing.first { RingingView(alarm: alarm, store: store) }
+        }
+        .alarmDeleteConfirmation(for: $deleting, store: store)
         .confirmationDialog(
-            "Delete this alarm?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
+            cancelling.map { "Cancel the \(haloTime($0.fireDate ?? $0.displayDate())) snooze?" } ?? "Cancel snooze?",
+            isPresented: Binding(get: { cancelling != nil }, set: { if !$0 { cancelling = nil } }),
+            titleVisibility: .visible
         ) {
-            if let alarm = deleting {
-                Button("Delete alarm", role: .destructive) {
-                    Task {
-                        _ = await store.delete(alarm)
-                        deleting = nil
-                    }
-                }
+            if let child = cancelling {
+                Button("Keep snooze", role: .cancel) { cancelling = nil }
+                Button("Cancel snooze", role: .destructive) { Task { _ = await store.delete(child) } }
             }
         } message: {
-            Text("This also cancels any snoozes for this alarm.")
-        }
-        .disabled(store.isBusy)
-        .overlay {
-            if store.isBusy {
-                ProgressView("Preparing alarm…").padding(24).background(
-                    .regularMaterial, in: RoundedRectangle(cornerRadius: 24))
+            if let child = cancelling,
+                let parent = store.records.first(where: { $0.id == child.parentID }),
+                !parent.weekdays.isEmpty, parent.isEnabled
+            {
+                Text("\(parent.label) will still ring at its next scheduled time.")
+            } else {
+                Text("This alarm won't ring again.")
             }
         }
         .alert(
@@ -92,6 +60,21 @@ struct MainView: View {
         } message: {
             Text(store.errorMessage ?? "")
         }
+        .alert(
+            "Speech needs attention",
+            isPresented: Binding(
+                get: { session.errorMessage != nil || session.clock.errorMessage != nil },
+                set: {
+                    if !$0 {
+                        session.errorMessage = nil
+                        session.clock.errorMessage = nil
+                    }
+                })
+        ) {
+            Button("OK") { session.errorMessage = nil }
+        } message: {
+            Text(session.errorMessage ?? session.clock.errorMessage ?? "")
+        }
         .task {
             for await state in AlarmManager.shared.authorizationUpdates {
                 authorizationDenied = state == .denied
@@ -100,6 +83,127 @@ struct MainView: View {
         }
     }
 
+    private var alarmScreen: some View {
+        SkyScreen {
+            HaloPage {
+                HStack(alignment: .bottom) {
+                    Text("Alarms").haloFont(.serif, 46, weight: 300, tracking: -0.02, lineHeight: 1)
+                        .lineLimit(1).minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    HaloIconButton(title: "Add alarm", systemImage: "plus") { editing = AlarmRecord() }
+                }.padding(.horizontal, 2).padding(.top, 2).padding(.bottom, 18)
+                VStack(spacing: 10) {
+                    status
+                    // Relative times such as "in 9 min" count down without a store change.
+                    TimelineView(.periodic(from: .now, by: 5)) { context in
+                        VStack(spacing: 10) {
+                            nextAlarm(at: context.date)
+                            if !store.primaryAlarms.isEmpty { alarmList(at: context.date) }
+                        }
+                    }
+                    if store.primaryAlarms.isEmpty {
+                        ContentUnavailableView {
+                            Label("No alarms yet", systemImage: "alarm")
+                        } description: {
+                            Text("Add an alarm to hear the time when it rings.")
+                        } actions: {
+                            Button("Create an alarm") { editing = AlarmRecord() }
+                                .buttonStyle(HaloButtonStyle(primary: true)).frame(maxWidth: 240)
+                        }
+                    }
+                    if store.isBusy { ProgressView("Preparing alarm…") }
+                }
+                Spacer(minLength: 0)
+            }.disabled(store.isBusy)
+        }
+    }
+
+    private func nextAlarm(at date: Date) -> some View {
+        GlassPanel(padding: EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18)) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Next alarm").haloLabel().padding(.bottom, 12)
+                if let (alarm, next) = store.nextAlarm(after: date) {
+                    HaloInlineTime(date: next, size: 54, weight: 280, periodSize: 24, opticalSize: 72)
+                    Text(
+                        "\(alarm.label)\(alarm.parentID == nil ? "" : ", snoozed"), \(DisplayDuration.until(next.timeIntervalSince(date)))"
+                    ).haloFont(.serif, 18, weight: 350, italic: true).padding(.top, 4)
+                } else {
+                    Text("None").haloFont(.serif, 54, weight: 280, tracking: -0.02, lineHeight: 1, opticalSize: 72)
+                    Text("Turn on an alarm below").haloFont(.serif, 18, weight: 350, italic: true).padding(.top, 4)
+                }
+            }
+        }
+    }
+
+    private func alarmList(at date: Date) -> some View {
+        GlassPanel(padding: EdgeInsets(), radius: 26) {
+            VStack(spacing: 0) {
+                ForEach(store.primaryAlarms) { alarm in
+                    if alarm.id != store.primaryAlarms.first?.id {
+                        Rectangle().fill(sky.tokens.hairline).frame(height: 1)
+                    }
+                    alarmRow(alarm)
+                    ForEach(store.records.filter { $0.parentID == alarm.id }) { child in
+                        snoozeRow(child, at: date)
+                    }
+                }
+            }
+        }
+    }
+
+    private func alarmRow(_ alarm: AlarmRecord) -> some View {
+        // A snooze replaces the ringing state on its parent row.
+        let ringing =
+            store.ringing.contains(where: { $0.id == alarm.id })
+            && !store.records.contains(where: { $0.parentID == alarm.id })
+        return HStack(spacing: 12) {
+            Button {
+                editing = alarm
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    HaloInlineTime(date: alarm.displayDate(), size: 34, weight: 300, periodSize: 17)
+                        .opacity(store.isScheduled(alarm) ? 1 : 0.4)
+                    (Text("\(alarm.label), \(alarm.repeatDescription().lowercased())")
+                        + (ringing
+                            ? Text(", ") + Text("ringing now").fontWeight(.semibold).foregroundStyle(.tint) : Text("")))
+                        .haloLabel().multilineTextAlignment(.leading)
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel("Edit \(alarm.label), \(haloTime(alarm.displayDate()))")
+            Toggle(
+                "\(alarm.label) alarm",
+                isOn: Binding(
+                    get: { store.isScheduled(alarm) },
+                    set: { enabled in
+                        var updated = alarm
+                        updated.isEnabled = enabled
+                        Task { _ = await store.save(updated) }
+                    })
+            ).toggleStyle(HaloToggleStyle())
+        }.padding(.vertical, 10).padding(.horizontal, 16)
+            .contextMenu { Button("Delete alarm", systemImage: "trash", role: .destructive) { deleting = alarm } }
+    }
+
+    private func snoozeRow(_ child: AlarmRecord, at date: Date) -> some View {
+        let fireDate = child.fireDate ?? child.displayDate()
+        return HStack(spacing: 10) {
+            Image(systemName: "arrow.turn.down.right").font(.system(size: 15, weight: .medium)).foregroundStyle(.tint)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Snoozed until \(haloTime(fireDate))").haloFont(.sans, 15, weight: 500)
+                Text(DisplayDuration.until(fireDate.timeIntervalSince(date))).haloLabel()
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Button("Cancel") { cancelling = child }.buttonStyle(HaloMiniButtonStyle())
+        }.padding(.top, 9).padding(.bottom, 11).padding(.leading, 18).padding(.trailing, 14)
+            .background(sky.tokens.accent.color.opacity(0.1))
+            .overlay(alignment: .top) {
+                HaloLine().stroke(sky.tokens.hairline, style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1)
+            }
+    }
+
+    private func openSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
+    }
     @ViewBuilder private var status: some View {
         if store.storageFailed {
             Label(
@@ -129,124 +233,79 @@ struct MainView: View {
         }
     }
 
-    private func nextAlarm(at date: Date) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("UP NEXT", systemImage: "sun.max.fill").font(.caption.weight(.semibold))
-            if let (alarm, next) = store.nextAlarm(after: date) {
-                Text(next, format: .dateTime.hour().minute()).font(
-                    .system(.largeTitle, design: .rounded, weight: .semibold))
-                Text("\(alarm.label) · \(next.formatted(.dateTime.weekday(.wide)))").font(.subheadline)
-                Text(next, style: .relative).font(.caption.monospacedDigit()) + Text(" from now").font(.caption)
-            } else {
-                Text("No alarms ahead").font(.title2.weight(.semibold))
-                Text("Your next beginning is up to you.").font(.subheadline)
+}
+
+private struct RingingView: View {
+    let alarm: AlarmRecord
+    @Bindable var store: AlarmStore
+    @State private var sky: SkyModel
+    @Environment(\.colorScheme) private var scheme
+
+    init(alarm: AlarmRecord, store: AlarmStore) {
+        self.alarm = alarm
+        self.store = store
+        _sky = State(initialValue: SkyModel(minute: Double(alarm.hour * 60 + alarm.minute)))
+    }
+
+    var body: some View {
+        SkyScreen {
+            HaloPage(bottom: 8) {
+                Label {
+                    Text("Alarm")
+                } icon: {
+                    Image(systemName: "bell.fill").font(.system(size: 17))
+                }.labelStyle(HaloHeaderLabelStyle()).haloFont(.sans, 20, weight: 500, tracking: -0.01)
+                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                Spacer(minLength: 16)
+                Text(alarm.label).haloFont(.serif, 34, weight: 350, italic: true).multilineTextAlignment(.center)
+                    .padding(.bottom, 26)
+                HaloRing(progress: 1, glow: 0.22, breath: 0.9) {
+                    HaloTime(date: alarm.displayDate(), periodSize: 22)
+                }
+                Text(SpokenTime.alarm(alarm)).haloFont(.sans, 18, weight: 400).foregroundStyle(sky.tokens.secondary)
+                    .multilineTextAlignment(.center).padding(.top, 30)
+                Spacer(minLength: 24)
+                HStack(spacing: 10) {
+                    Button("Snooze \(alarm.snoozeMinutes) min") { Task { _ = await store.snooze(alarm) } }
+                        .buttonStyle(HaloButtonStyle())
+                    Button("Stop") { Task { _ = await store.stop(alarm) } }
+                        .buttonStyle(HaloButtonStyle(primary: true))
+                }.disabled(store.isBusy)
+                if let error = store.errorMessage { Text(error).haloLabel().padding(.top, 8) }
             }
         }
-        .foregroundStyle(Color(.label))
-        .frame(maxWidth: .infinity, alignment: .leading).padding(24)
-        .background(
-            LinearGradient(
-                colors: [.orange.opacity(0.25), .yellow.opacity(0.10)], startPoint: .topLeading,
-                endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 28))
+        .environment(sky)
+        .task(id: scheme) { await sky.follow(dark: scheme == .dark) }
+        .interactiveDismissDisabled()
     }
+}
 
-    private func alarmCard(_ alarm: AlarmRecord) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 16) {
-                Button {
-                    editing = alarm
-                } label: {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(alarm.displayDate(), format: .dateTime.hour().minute())
-                            .font(.system(.largeTitle, design: .rounded, weight: .medium)).monospacedDigit()
-                        Text(alarm.label).font(.headline)
-                    }.foregroundStyle(.primary).multilineTextAlignment(.leading)
-                }.buttonStyle(.plain).accessibilityLabel(
-                    "Edit \(alarm.label), \(alarm.displayDate().formatted(date: .omitted, time: .shortened))")
-                Spacer(minLength: 0)
-                Toggle(
-                    "Enable \(alarm.label)",
-                    isOn: Binding(
-                        get: { store.isScheduled(alarm) },
-                        set: { enabled in
-                            var updated = alarm
-                            updated.isEnabled = enabled
-                            Task { _ = await store.save(updated) }
-                        })
-                ).labelsHidden().fixedSize()
+/// The ringing screen's header: an icon 8 points before its title.
+private struct HaloHeaderLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+
+extension View {
+    /// Confirms deleting an alarm and names it, so every delete path asks the same question.
+    func alarmDeleteConfirmation(
+        for alarm: Binding<AlarmRecord?>, store: AlarmStore, completion: @escaping (Bool) -> Void = { _ in }
+    ) -> some View {
+        confirmationDialog(
+            alarm.wrappedValue.map { "Delete \(haloTime($0.displayDate())) alarm?" } ?? "Delete alarm?",
+            isPresented: Binding(get: { alarm.wrappedValue != nil }, set: { if !$0 { alarm.wrappedValue = nil } }),
+            titleVisibility: .visible, presenting: alarm.wrappedValue
+        ) { record in
+            Button("Cancel", role: .cancel) { alarm.wrappedValue = nil }
+            Button("Delete alarm", role: .destructive) {
+                Task { completion(await store.delete(record)) }
             }
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    alarmDetails(alarm)
-                    Spacer()
-                    deleteButton(alarm)
-                }
-                VStack(alignment: .leading) {
-                    alarmDetails(alarm)
-                    deleteButton(alarm)
-                }
-            }
+        } message: { record in
+            Text("\(record.label), \(record.repeatDescription().lowercased()).")
         }
-        .padding(22).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 26))
-    }
-
-    private func alarmDetails(_ alarm: AlarmRecord) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(alarm.repeatDescription()).font(.subheadline).foregroundStyle(.secondary)
-            Label(
-                alarm.announcesTime ? "Speaks the time" : "System sound",
-                systemImage: alarm.announcesTime ? "waveform" : "bell"
-            )
-            .font(.caption).foregroundStyle(.secondary)
-        }
-    }
-    private func deleteButton(_ alarm: AlarmRecord) -> some View {
-        Button("Delete", systemImage: "trash", role: .destructive) { deleting = alarm }
-            .font(.subheadline).padding(.vertical, 8)
-    }
-
-    private var ringingControls: some View {
-        ForEach(store.ringing, id: \.systemID) { alarm in
-            VStack(alignment: .leading, spacing: 16) {
-                Label("\(alarm.label) is ringing", systemImage: "alarm.waves.left.and.right.fill").font(.title3.bold())
-                HStack {
-                    Button("Snooze \(alarm.snoozeMinutes) min") { Task { _ = await store.snooze(alarm) } }.buttonStyle(
-                        .borderedProminent)
-                    Button("Stop", role: .destructive) { Task { _ = await store.stop(alarm) } }.buttonStyle(.bordered)
-                }
-            }.padding().frame(maxWidth: .infinity, alignment: .leading).background(
-                .orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 22))
-        }
-    }
-
-    private var settings: some View {
-        NavigationStack {
-            Form {
-                Section("A voice for your morning") {
-                    Label("Spoken time in English", systemImage: "waveform")
-                    Text(
-                        "Your alarm sound combines a gentle chime with its scheduled time. Preview it in the alarm editor."
-                    )
-                    Text("The recording says the scheduled time. It does not update while the alarm rings.")
-                }
-                Section("Make it yours") {
-                    Text(
-                        "Choose repeat days and snooze length for each alarm. Open Talking Clock from the system alarm to snooze; use Stop on the system alert to dismiss it."
-                    )
-                    Text("Use your iPhone’s alarm volume. Test an alarm with your device locked before relying on it.")
-                    Button("Open system settings") { openSettings() }
-                }
-                Section("Private by design") {
-                    Label("On your device. No account. No tracking.", systemImage: "lock.shield")
-                    Link("Support", destination: URL(string: "https://github.com/jiahuei/ios-talking-clock/issues")!)
-                }
-            }.navigationTitle("Good to know")
-        }
-    }
-
-    private func openSettings() {
-        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
-        UIApplication.shared.open(url)
     }
 }

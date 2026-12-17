@@ -4,19 +4,20 @@ This repository contains the iOS app and a [static web app](#web-app).
 
 ## iOS app
 
-A native SwiftUI alarm clock for iPhone and iPad on **iOS 26+**. A chime and an English voice announce the scheduled alarm time using AlarmKit's system-managed custom sound, including while the app is closed.
+A native SwiftUI talking clock for iPhone and iPad on **iOS 26+**, with **Clock**, **Alarm**, and **Timer** tools and the Halo Ramp sky-and-ring design.
 
-- One-time alarms and custom weekly repeats.
-- Editable labels, enable/disable, voice preview, and per-alarm snooze length.
-- System Stop and Open controls; in-app snooze preserves repeating alarms.
-- Next-alarm summary, live analog clock, and on-demand time speech.
-- Local persistence with recoverable scheduling changes; no account, tracking, or runtime dependencies.
+- **Clock** speaks the time on demand or every 1, 5, 15, or 30 minutes. Choose an interval to start or **Off** to stop.
+- Alarm: one-time or weekly repeats, spoken time and label, previews, confirmed deletion, and 2–15 minute snoozes shown under their parent.
+- Timer: presets or a custom 1-second to 23:59:59 duration, pause/resume/reset, foreground remaining-time speech, and an AlarmKit final alert with a countdown Live Activity.
+- Local persistence and recoverable alarm scheduling; no account, analytics, purchases, or runtime network dependency.
+
+Clock uses a Live Activity for background speech in Debug and Release. It shows the next time and a Stop button. If the activity is unavailable, keep the app open. [Locked iPhone testing](QUICKSTART.md#test-background-speech-on-an-iphone) is still pending and is required before publication. See [delivery status](docs/delivery-investigation.md) for alarm replay limits and native Mac work.
 
 Open `ios/TalkingClock.xcodeproj` in **Xcode 26+**, select the shared `TalkingClock` scheme, and run. See [QUICKSTART.md](QUICKSTART.md) for signing, tests, and device checks.
 
 To ship the app, follow the [App Store publishing guide](docs/app-store-publishing.md), from installing Xcode on your MacBook through signing, TestFlight, review, and public release.
 
-The voice is a recording of the configured alarm time, not a live announcement that changes while ringing. Delayed delivery or a DST adjustment can differ from the recorded time. Custom sound behavior must be validated on physical iOS hardware before release; see [APP_STORE_CHECKLIST.md](APP_STORE_CHECKLIST.md).
+The alarm voice is a recording of its configured time and label; it does not change while ringing. Delayed delivery or a DST adjustment can differ from the recorded time. Custom sound behavior must be validated on physical iOS hardware before release; see [APP_STORE_CHECKLIST.md](APP_STORE_CHECKLIST.md).
 
 ## Web app
 

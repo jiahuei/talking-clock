@@ -2,21 +2,21 @@ import AVFoundation
 import AlarmCore
 import CryptoKit
 import Foundation
+import Observation
 
 private enum AudioFailure: LocalizedError {
-    case unavailable, tooLong, timedOut, busy
+    case unavailable, tooLong, timedOut
     var errorDescription: String? {
         switch self {
         case .unavailable: return "The speech sound could not be created. Try again with an installed English voice."
         case .tooLong: return "The spoken sound exceeded the alarm sound duration limit."
         case .timedOut: return "Creating the voice sound timed out. Please try again."
-        case .busy: return "Wait for the current sound preview to finish preparing."
         }
     }
 }
 
 /// AVSpeechSynthesizer delivers buffers on its own queue. Serialize file access and completion.
-private final class SpeechFileWriter: @unchecked Sendable {
+private final class SpeechFileWriter: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private let url: URL
     private var file: AVAudioFile?
@@ -61,16 +61,24 @@ private final class SpeechFileWriter: @unchecked Sendable {
         } catch { finishLocked(.failure(error)) }
     }
 
+    // Some voices end with a one-frame buffer. Keep that sample and use the completion callback
+    // instead of treating every short buffer as the end of the recording.
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        lock.lock()
+        finishLocked(file == nil ? .failure(AudioFailure.unavailable) : .success(url))
+    }
+
     func timeout() {
         lock.lock()
-        guard !finished else {
-            lock.unlock()
-            return
-        }
         finishLocked(.failure(AudioFailure.timedOut))
     }
 
     private func finishLocked(_ result: Result<URL, Error>) {
+        // A terminal buffer, the delegate and the timeout can all try to resume the same continuation.
+        guard !finished else {
+            lock.unlock()
+            return
+        }
         finished = true
         file = nil  // Close the CAF before AlarmKit receives its filename.
         if case .failure = result { try? FileManager.default.removeItem(at: url) }
@@ -90,7 +98,7 @@ private final class SpeechFileWriter: @unchecked Sendable {
             let t = Double(frame) / format.sampleRate
             let local = t.truncatingRemainder(dividingBy: 0.4)
             let envelope = local < 0.24 && t < 0.8 ? sin(.pi * local / 0.24) : 0
-            let value = Float(0.24 * envelope * sin(2 * .pi * 880 * t))
+            let value = Float(0.24 * envelope * sin(2 * .pi * (t < 0.4 ? 880 : 660) * t))
             for channel in 0..<Int(format.channelCount) { channels[channel][frame] = value }
         }
         try file?.write(from: buffer)
@@ -98,20 +106,37 @@ private final class SpeechFileWriter: @unchecked Sendable {
     }
 }
 
-@MainActor final class AlarmAudio: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
+@MainActor @Observable final class AlarmAudio: NSObject, AVAudioPlayerDelegate {
     private var renderer: AVSpeechSynthesizer?
-    private let speaker = AVSpeechSynthesizer()
     private var player: AVAudioPlayer?
-    private var rendering = false
-
-    override init() {
-        super.init()
-        speaker.delegate = self
-    }
+    private var rendering: Task<String, Error>?
+    // The clock and one-shot previews share the process-wide audio session.
+    // nil means no clock, false mixes between prompts, and true ducks during speech.
+    private var clockDucking: Bool?
+    private(set) var isSpeaking = false
+    private var playbackRequest = UUID()
 
     func sound(for alarm: AlarmRecord) async throws -> String {
-        let text = Self.phrase(hour: alarm.hour, minute: alarm.minute)
-        let digest = SHA256.hash(data: Data("v1-en-US-\(text)".utf8)).map { String(format: "%02x", $0) }.joined()
+        try await sound(text: SpokenTime.alarm(alarm))
+    }
+
+    func sound(text: String) async throws -> String {
+        // A clock refill can overlap a preview or an alarm save. Serialize synthesis
+        // so neither caller replaces the other's synthesizer or partially written file.
+        while let rendering {
+            _ = await rendering.result
+            try Task.checkCancellation()
+        }
+        let task = Task {
+            defer { rendering = nil }
+            return try await render(text: text)
+        }
+        rendering = task
+        return try await task.value
+    }
+
+    private func render(text: String) async throws -> String {
+        let digest = SHA256.hash(data: Data("v2-en-US-\(text)".utf8)).map { String(format: "%02x", $0) }.joined()
         let name = "talking-clock-\(digest).caf"
         let directory = try FileManager.default.url(
             for: .libraryDirectory, in: .userDomainMask,
@@ -124,12 +149,7 @@ private final class SpeechFileWriter: @unchecked Sendable {
         {
             return name
         }
-        guard !rendering else { throw AudioFailure.busy }
-        rendering = true
-        defer {
-            rendering = false
-            renderer = nil
-        }
+        defer { renderer = nil }
         let temporary = directory.appendingPathComponent("\(UUID().uuidString).caf")
         let synthesizer = AVSpeechSynthesizer()
         renderer = synthesizer
@@ -140,6 +160,7 @@ private final class SpeechFileWriter: @unchecked Sendable {
         do {
             _ = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, Error>) in
                 let writer = SpeechFileWriter(url: temporary) { continuation.resume(with: $0) }
+                synthesizer.delegate = writer
                 synthesizer.write(utterance) { writer.consume($0) }
                 DispatchQueue.global().asyncAfter(deadline: .now() + 20) { writer.timeout() }
             }
@@ -159,69 +180,81 @@ private final class SpeechFileWriter: @unchecked Sendable {
 
     func preview(_ alarm: AlarmRecord) async throws {
         guard alarm.announcesTime else { return }
-        let name = try await sound(for: alarm)
-        let library = try FileManager.default.url(
-            for: .libraryDirectory, in: .userDomainMask,
-            appropriateFor: nil, create: false)
+        try await speak(SpokenTime.alarm(alarm))
+    }
+
+    func speak(_ text: String) async throws {
         stop()
-        try activateSession()
-        player = try AVAudioPlayer(contentsOf: library.appendingPathComponent("Sounds").appendingPathComponent(name))
-        player?.delegate = self
-        guard player?.play() == true else {
-            stop()
-            throw AudioFailure.unavailable
+        let request = playbackRequest
+        isSpeaking = true
+        do {
+            let name = try await sound(text: text)
+            guard request == playbackRequest else { return }
+            let library = try FileManager.default.url(
+                for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+            player = try AVAudioPlayer(
+                contentsOf: library.appendingPathComponent("Sounds").appendingPathComponent(name))
+            try updateSession()
+            player?.delegate = self
+            guard player?.play() == true else { throw AudioFailure.unavailable }
+        } catch {
+            if request == playbackRequest { stop() }
+            throw error
         }
     }
 
-    func speakNow() throws {
-        stop()
-        try activateSession()
+    func speakNow() async throws {
         let now = Date()
-        let utterance = AVSpeechUtterance(
-            string: Self.phrase(
+        try await speak(
+            SpokenTime.clock(
                 hour: Calendar.current.component(.hour, from: now),
                 minute: Calendar.current.component(.minute, from: now)))
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
-        speaker.speak(utterance)
     }
 
     func stop() {
+        playbackRequest = UUID()
+        isSpeaking = false
+        guard player != nil else { return }
         player?.stop()
         player = nil
-        speaker.stopSpeaking(at: .immediate)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        try? updateSession()
     }
 
-    private func activateSession() throws {
+    func startClock() throws {
+        clockDucking = false
+        try updateSession()
+    }
+
+    func setClockDucking(_ enabled: Bool) throws {
+        clockDucking = enabled
+        try updateSession()
+    }
+
+    func stopClock() {
+        guard clockDucking != nil else { return }
+        clockDucking = nil
+        try? updateSession()
+    }
+
+    private func updateSession() throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+        guard player != nil || clockDucking != nil else {
+            try session.setActive(false, options: .notifyOthersOnDeactivation)
+            return
+        }
+        let duck = player != nil || clockDucking == true
+        try session.setCategory(
+            .playback, mode: .voicePrompt,
+            options: duck ? [.duckOthers, .interruptSpokenAudioAndMixWithOthers] : [.mixWithOthers])
         try session.setActive(true)
-    }
-
-    private static func phrase(hour: Int, minute: Int) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US")
-        formatter.dateFormat = "h:mm a"
-        let date = Calendar.current.date(
-            from: DateComponents(year: 2001, month: 1, day: 1, hour: hour, minute: minute))!
-        return "The time is \(formatter.string(from: date))."
     }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor in
             guard self.player === player else { return }
             self.player = nil
-            if !self.speaker.isSpeaking {
-                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-            }
-        }
-    }
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        Task { @MainActor in
-            // A delayed completion from old speech must not stop a newly started preview.
-            if self.player == nil, !self.speaker.isSpeaking {
-                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-            }
+            self.isSpeaking = false
+            try? self.updateSession()
         }
     }
 }
