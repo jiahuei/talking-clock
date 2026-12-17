@@ -4,6 +4,7 @@ import SwiftUI
 struct TimerView: View {
     @Bindable var timer: TimerStore
     @Bindable var session: AnnouncementSession
+    let sheetScheme: ColorScheme
     @Environment(\.scenePhase) private var phase
     @State private var custom = false
     @State private var usesCustom = false
@@ -42,10 +43,8 @@ struct TimerView: View {
                                 "\(SpokenTime.remaining(remaining)) Of \(DisplayDuration.long(timer.countdown.duration))."
                             )
                     }
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 5) { presets }
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), spacing: 5)], spacing: 5) { presets }
-                    }.padding(.top, 20).disabled(timer.countdown.state == .running || timer.isBusy)
+                    HaloChoices { presets }
+                        .padding(.top, 20).disabled(timer.countdown.state == .running || timer.isBusy)
                     Spacer(minLength: 0)
                     GlassPanel {
                         VStack(alignment: .leading, spacing: 0) {
@@ -76,7 +75,7 @@ struct TimerView: View {
             CustomTimerPicker(duration: timer.countdown.duration) { seconds in
                 timer.setDuration(seconds)
                 usesCustom = true
-            }.haloSystemSheet()
+            }.haloSystemSheet(sheetScheme)
         }
         .onChange(of: timer.countdown.deadline) { _, deadline in
             session.updateTimer(deadline: deadline, active: phase == .active)

@@ -71,7 +71,9 @@ Formatting CI runs on every branch push. Swift checks use the official `swift fo
 
 On pull requests, pushes to `main`, and tags matching `v*`, [iOS CI](.github/workflows/ios.yml) runs package tests, an unsigned simulator build, a launch smoke test and an unsigned Release build for iPhone on GitHub's `xcode-27` runner with Xcode 27.2 and an iPhone 17 simulator on iOS 27.2. CI checks that the packaged Release app declares background audio and Live Activities. Download `simulator-launch` for the normal launch and `simulator-screenshots` for named PNGs of Clock, About, Privacy Policy, alarms, both editor modes, ringing, snoozing, confirmations, Timer, and its custom picker. The workflow also exports captures completed before a UI test failure.
 
-To repeat the screen checks locally, select an iOS 26 iPhone simulator in the shared `TalkingClock` scheme and choose **Product > Test**. Open the test report to inspect the attachments. [ScreenshotTests](ios/Tests/TalkingClockUITests/ScreenshotTests.swift) uses synthetic alarms and a separate timer store in the Debug simulator build. It simulates available and unavailable Live Activities without playing audio. These tests do not verify physical-device delivery.
+To repeat the screen checks locally, select an iPhone or iPad simulator running iOS 26 or later in the shared `TalkingClock` scheme and choose **Product > Test**. Open the test report to inspect the attachments, including the Clock and Timer controls at the largest accessibility text size.
+
+[ScreenshotTests](ios/Tests/TalkingClockUITests/ScreenshotTests.swift) uses synthetic alarms, a separate timer store and simulated Clock playback and Live Activities. The alarm preview test uses the simulator's English speech synthesizer and may briefly play the chime and voice. The suite also checks the selected tab's orange tint. Physical-device delivery still needs the iPhone checks above.
 
 ## Storage and recovery
 

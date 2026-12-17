@@ -16,10 +16,15 @@ struct MainView: View {
 
     var body: some View {
         TabView {
-            ClockView(audio: audio, session: session).tabItem { Label("Clock", systemImage: "clock") }
+            ClockView(audio: audio, session: session, sheetScheme: scheme)
+                .tabItem { Label("Clock", systemImage: "clock") }
             alarmScreen.tabItem { Label("Alarm", systemImage: "alarm") }
-            TimerView(timer: timer, session: session).tabItem { Label("Timer", systemImage: "timer") }
+            TimerView(timer: timer, session: session, sheetScheme: scheme)
+                .tabItem { Label("Timer", systemImage: "timer") }
         }
+        // Applying toolbarColorScheme to the tab bar masks the selected tint on iPhone.
+        // Match the bar to the sky while keeping the original scheme for the sheets.
+        .environment(\.colorScheme, sky.tokens.lightText ? .dark : .light)
         .tint(sky.tokens.accentText.color)
         .environment(sky)
         .task(id: scheme) { await sky.follow(dark: scheme == .dark) }

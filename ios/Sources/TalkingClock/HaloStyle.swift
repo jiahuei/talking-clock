@@ -105,8 +105,6 @@ struct SkyScreen<Content: View>: View {
             }.ignoresSafeArea().accessibilityHidden(true)
             content().foregroundStyle(tokens.text.color).tint(tokens.accentText.color).environment(\.halo, tokens)
         }
-        // The tab bar's glass follows this scheme, so it stays dark over a night sky in light appearance.
-        .toolbarColorScheme(tokens.lightText ? .dark : .light, for: .tabBar)
         .onAppear { drifting = true }
     }
 }
@@ -201,9 +199,10 @@ extension View {
                 lineHeight: lineHeight, opticalSize: opticalSize, scales: scales))
     }
 
-    /// Keeps the app's system orange in a sheet presented from a tab.
-    /// The sky's accent text is pale at night and would be hard to read on the sheet's own background.
-    func haloSystemSheet() -> some View { tint(.orange) }
+    /// A sheet follows the system appearance even when a night sky has made the tab bar dark.
+    func haloSystemSheet(_ scheme: ColorScheme) -> some View {
+        tint(.orange).environment(\.colorScheme, scheme)
+    }
 
     /// Secondary labels: Geist 400 at 13.5 in the secondary colour.
     func haloLabel() -> some View { modifier(HaloLabel()) }
@@ -285,6 +284,19 @@ struct HaloIconButton: View {
     }
 }
 
+/// Keep the compact row when it fits. The grid needs to grow with the labels at larger text sizes.
+struct HaloChoices<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @ScaledMetric private var minimumWidth: CGFloat = 80
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 5, content: content)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: minimumWidth), spacing: 5)], spacing: 5, content: content)
+        }
+    }
+}
+
 /// The reference's segmented control: a 12% track with the selected segment filled in the text colour.
 struct HaloSegmented<Value: Hashable>: View {
     let title: String
@@ -294,7 +306,7 @@ struct HaloSegmented<Value: Hashable>: View {
     @Environment(\.halo) private var palette
 
     var body: some View {
-        HStack(spacing: 4) {
+        HaloChoices {
             ForEach(options.indices, id: \.self) { index in
                 let (label, value) = options[index]
                 let selected = value == selection
@@ -309,7 +321,7 @@ struct HaloSegmented<Value: Hashable>: View {
                 }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(4).background(palette.hairline, in: Capsule())
+        .padding(4).background(palette.hairline, in: RoundedRectangle(cornerRadius: 22))
         .accessibilityElement(children: .contain).accessibilityLabel(title)
     }
 }
@@ -321,7 +333,7 @@ struct HaloChipStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.haloFont(.sans, 13.5, weight: 500).lineLimit(1).fixedSize()
+        configuration.label.haloFont(.sans, 13.5, weight: 500).lineLimit(1).minimumScaleFactor(0.7)
             .padding(.horizontal, 10).frame(minHeight: 36)
             .foregroundStyle(selected ? palette.selectedText.color : palette.text.color)
             .background(selected ? palette.text.color : palette.hairline, in: Capsule())

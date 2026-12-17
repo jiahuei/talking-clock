@@ -16,7 +16,7 @@ private enum AudioFailure: LocalizedError {
 }
 
 /// AVSpeechSynthesizer delivers buffers on its own queue. Serialize file access and completion.
-private final class SpeechFileWriter: @unchecked Sendable {
+private final class SpeechFileWriter: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private let url: URL
     private var file: AVAudioFile?
@@ -61,16 +61,24 @@ private final class SpeechFileWriter: @unchecked Sendable {
         } catch { finishLocked(.failure(error)) }
     }
 
+    // Some voices end with a one-frame buffer. Keep that sample and use the completion callback
+    // instead of treating every short buffer as the end of the recording.
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        lock.lock()
+        finishLocked(file == nil ? .failure(AudioFailure.unavailable) : .success(url))
+    }
+
     func timeout() {
         lock.lock()
-        guard !finished else {
-            lock.unlock()
-            return
-        }
         finishLocked(.failure(AudioFailure.timedOut))
     }
 
     private func finishLocked(_ result: Result<URL, Error>) {
+        // A terminal buffer, the delegate and the timeout can all try to resume the same continuation.
+        guard !finished else {
+            lock.unlock()
+            return
+        }
         finished = true
         file = nil  // Close the CAF before AlarmKit receives its filename.
         if case .failure = result { try? FileManager.default.removeItem(at: url) }
@@ -152,6 +160,7 @@ private final class SpeechFileWriter: @unchecked Sendable {
         do {
             _ = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, Error>) in
                 let writer = SpeechFileWriter(url: temporary) { continuation.resume(with: $0) }
+                synthesizer.delegate = writer
                 synthesizer.write(utterance) { writer.consume($0) }
                 DispatchQueue.global().asyncAfter(deadline: .now() + 20) { writer.timeout() }
             }

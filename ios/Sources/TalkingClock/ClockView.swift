@@ -4,6 +4,7 @@ import SwiftUI
 struct ClockView: View {
     let audio: AlarmAudio
     @Bindable var session: AnnouncementSession
+    let sheetScheme: ColorScheme
     @State private var showingAbout = false
     private var clock: ClockAnnouncements { session.clock }
 
@@ -64,7 +65,7 @@ struct ClockView: View {
                 }
             }
         }
-        .sheet(isPresented: $showingAbout) { AboutView(audio: audio).haloSystemSheet() }
+        .sheet(isPresented: $showingAbout) { AboutView(audio: audio).haloSystemSheet(sheetScheme) }
     }
 
     private var speakButton: some View {
